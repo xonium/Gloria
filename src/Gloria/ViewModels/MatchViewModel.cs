@@ -13,8 +13,13 @@ public sealed record StatItem(string Label, string Value, string Sub);
 
 public sealed record DotItem(Color Fill, Color Stroke, double Size);
 
-public sealed class RoundCell(RoundSummary round, Action<RoundCell> select) : ObservableObject
+/// <param name="damageScale">The damage a full-height bar stands for, the same for every round of the match.</param>
+/// <param name="adr">The match's average damage per round, drawn as a line across the bars.</param>
+public sealed class RoundCell(RoundSummary round, Action<RoundCell> select, double damageScale, double? adr) : ObservableObject
 {
+	/// <summary>Height of a bar at <c>damageScale</c>; the area above it holds the number.</summary>
+	public const double MaxBarHeight = 60;
+
 	private bool _selected;
 	private Command? _selectCommand;
 
@@ -35,7 +40,24 @@ public sealed class RoundCell(RoundSummary round, Action<RoundCell> select) : Ob
 		_ => new DotItem(Colors.Transparent, Display.Muted, 7),
 	}).ToList();
 
-	public string Description => $"Round {Round.Number}, {(Round.Won switch { true => "won", false => "lost", _ => "result unknown" })}, {Round.Outcomes.Count} encounters";
+	public string Description => $"Round {Round.Number}, {(Round.Won switch { true => "won", false => "lost", _ => "result unknown" })}, {Round.Outcomes.Count} encounters{(Round.Damage is { } d ? $", {d} damage" : "")}";
+
+	public bool HasDamage => Round.Damage is not null;
+
+	public string DamageText => Round.Damage?.ToString(Display.Culture) ?? "";
+
+	public double BarHeight => Round.Damage is > 0 and var d ? Math.Max(2, Height(d)) : 0;
+
+	/// <summary>Keeps the number just above the bar.</summary>
+	public Thickness DamageTextMargin => new(0, 0, 0, BarHeight + 2);
+
+	public bool HasAdr => adr is not null;
+
+	public Thickness AdrMargin => new(0, 0, 0, adr is { } a ? Height(a) : 0);
+
+	public Color BarColor => IsSelected ? Display.Accent : Display.Accent.WithAlpha(0.45f);
+
+	private double Height(double damage) => Math.Min(damage / Math.Max(damageScale, 1), 1) * MaxBarHeight;
 
 	public Command SelectCommand => _selectCommand ??= new Command(() => select(this));
 
@@ -48,6 +70,7 @@ public sealed class RoundCell(RoundSummary round, Action<RoundCell> select) : Ob
 			{
 				OnPropertyChanged(nameof(Background));
 				OnPropertyChanged(nameof(Stroke));
+				OnPropertyChanged(nameof(BarColor));
 			}
 		}
 	}
@@ -75,6 +98,7 @@ public sealed class MatchViewModel(GloriaReadModel readModel, ProfileState profi
 	private Color _resultForeground = Display.Text2;
 	private string _subtitle = "";
 	private string _roundTitle = "";
+	private string _roundDamageCaption = "";
 
 	public ObservableCollection<StatItem> Stats { get; } = [];
 
@@ -137,6 +161,9 @@ public sealed class MatchViewModel(GloriaReadModel readModel, ProfileState profi
 	public string Subtitle { get => _subtitle; private set => Set(ref _subtitle, value); }
 
 	public string RoundTitle { get => _roundTitle; private set => Set(ref _roundTitle, value); }
+
+	/// <summary>Explains the damage bars under the rounds, or how to get them for an older demo.</summary>
+	public string RoundDamageCaption { get => _roundDamageCaption; private set => Set(ref _roundDamageCaption, value); }
 
 	public async void ApplyQueryAttributes(IDictionary<string, object> query)
 	{
@@ -208,9 +235,16 @@ public sealed class MatchViewModel(GloriaReadModel readModel, ProfileState profi
 		Stats.Add(new StatItem("Median first shot", times.Count == 0 ? "—" : $"{times[times.Count / 2]:0.00} s", "after first sighting"));
 		Stats.Add(new StatItem("Moving first shots", moving.ToString(), $"{Display.Percent(moving, m.Encounters)} of encounters"));
 
+		var damage = d.Rounds.Where(r => r.Damage is not null).Select(r => r.Damage!.Value).ToList();
+		double? adr = damage.Count == 0 ? null : m.DamagePerRound ?? damage.Average();
+		var scale = Math.Max(100, damage.DefaultIfEmpty(0).Max());
 		Rounds.Clear();
 		foreach (var r in d.Rounds)
-			Rounds.Add(new RoundCell(r, Select));
+			Rounds.Add(new RoundCell(r, Select, scale, adr));
+
+		RoundDamageCaption = adr is null
+			? "Re-analyze this demo on the Overview page to see the damage you dealt each round."
+			: $"Bars: damage dealt each round, utility included. Dashed line: {Display.DamagePerRound(adr)} ADR.";
 
 		Habits.Clear();
 		var total = Math.Max(d.Encounters.Count, 1);

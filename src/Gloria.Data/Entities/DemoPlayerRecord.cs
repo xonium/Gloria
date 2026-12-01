@@ -25,5 +25,11 @@ public sealed class DemoPlayerRecord
 
     public int? HeadshotKills { get; set; }
 
+    /// <summary>
+    /// <see cref="Damage"/> per live round, comma-separated in the order of <see cref="TeamsByRound"/>.
+    /// Null for demos imported before it was recorded.
+    /// </summary>
+    public string? DamageByRound { get; set; }
+
     public DemoRecord? Demo { get; set; }
 }

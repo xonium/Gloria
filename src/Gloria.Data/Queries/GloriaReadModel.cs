@@ -97,12 +97,14 @@ public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory
 
         var demo = data.Demos[0];
         var facts = data.FactsOf(demo.Id);
+        var damage = DamageByRound(demo.DamageByRound);
         var rounds = data.RoundsOf(demo.Id)
             .Select((r, i) => new RoundSummary(
                 r.Number,
                 Side(demo.Teams, i),
                 Won(demo.Teams, i, r.Winner),
-                facts.Where(f => f.RoundNumber == r.Number).OrderBy(f => f.StartTick).Select(f => f.Outcome).ToList()))
+                facts.Where(f => f.RoundNumber == r.Number).OrderBy(f => f.StartTick).Select(f => f.Outcome).ToList(),
+                damage is not null && i < damage.Length ? damage[i] : null))
             .ToList();
         var rows = facts.Select(f => Row(f, demo, data)).OrderBy(r => r.RoundNumber).ThenBy(r => r.SecondsIntoRound).ToList();
         var opponents = facts
@@ -348,7 +350,8 @@ public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory
                 p.TeamsByRound,
                 p.Kills,
                 p.Deaths,
-                p.Damage))
+                p.Damage,
+                p.DamageByRound))
             .ToListAsync(ct);
         var ids = demos.Select(d => d.Id).ToList();
 
@@ -473,6 +476,23 @@ public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory
             score);
     }
 
+    /// <summary>Parses <c>DemoPlayerRecord.DamageByRound</c>; null when it wasn't recorded or doesn't parse.</summary>
+    private static int[]? DamageByRound(string? stored)
+    {
+        if (stored is null)
+            return null;
+
+        var parts = stored.Split(',', StringSplitOptions.RemoveEmptyEntries);
+        var damage = new int[parts.Length];
+        for (var i = 0; i < parts.Length; i++)
+        {
+            if (!int.TryParse(parts[i], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out damage[i]))
+                return null;
+        }
+
+        return damage;
+    }
+
     private static char Side(string teams, int round) => round < teams.Length ? teams[round] : '-';
 
     private static bool? Won(string teams, int round, Team winner) => Side(teams, round) switch
@@ -494,7 +514,8 @@ public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory
         string Teams,
         int? Kills,
         int? Deaths,
-        int? Damage);
+        int? Damage,
+        string? DamageByRound);
 
     private sealed record RoundInfoRow(int DemoId, int Number, int FreezeEndTick, Team Winner);
 

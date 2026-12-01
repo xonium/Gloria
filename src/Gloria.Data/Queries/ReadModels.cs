@@ -50,7 +50,8 @@ public sealed record MatchSummary(
 }
 
 /// <param name="Won">Null when the player's side in the round is unknown.</param>
-public sealed record RoundSummary(int Number, char Side, bool? Won, IReadOnlyList<EncounterOutcome> Outcomes);
+/// <param name="Damage">Health the player took from enemies this round, utility included; null when imported before it was recorded.</param>
+public sealed record RoundSummary(int Number, char Side, bool? Won, IReadOnlyList<EncounterOutcome> Outcomes, int? Damage);
 
 /// <param name="SecondsIntoRound">From the end of freeze time.</param>
 public sealed record EncounterRow(

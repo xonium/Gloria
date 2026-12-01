@@ -68,6 +68,9 @@ namespace Gloria.Data.Migrations
                     b.Property<int?>("Damage")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("DamageByRound")
+                        .HasColumnType("TEXT");
+
                     b.Property<int?>("Deaths")
                         .HasColumnType("INTEGER");
 

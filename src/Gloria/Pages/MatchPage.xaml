@@ -75,28 +75,45 @@
                         <HorizontalStackLayout Spacing="4" BindableLayout.ItemsSource="{Binding Rounds}">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="vm:RoundCell">
-                                    <Border BackgroundColor="{Binding Background}" Stroke="{Binding Stroke}" StrokeThickness="1" StrokeShape="RoundRectangle 8"
-                                            WidthRequest="46" MinimumHeightRequest="92" Padding="2,8" SemanticProperties.Description="{Binding Description}">
-                                        <Border.GestureRecognizers>
-                                            <TapGestureRecognizer Command="{Binding SelectCommand}" />
-                                        </Border.GestureRecognizers>
-                                        <VerticalStackLayout Spacing="3" HorizontalOptions="Center">
-                                            <Label Text="{Binding Number}" Style="{StaticResource Caption}" HorizontalTextAlignment="Center" />
-                                            <Label Text="{Binding Result}" TextColor="{Binding ResultColor}" FontFamily="OpenSansSemibold" FontSize="13" HorizontalTextAlignment="Center" />
-                                            <Label Text="{Binding Side}" Style="{StaticResource Caption}" FontSize="10" HorizontalTextAlignment="Center" />
-                                            <FlexLayout Wrap="Wrap" JustifyContent="Center" WidthRequest="40" BindableLayout.ItemsSource="{Binding Dots}">
-                                                <BindableLayout.ItemTemplate>
-                                                    <DataTemplate x:DataType="vm:DotItem">
-                                                        <Ellipse WidthRequest="{Binding Size}" HeightRequest="{Binding Size}" Fill="{Binding Fill}" Stroke="{Binding Stroke}" StrokeThickness="1.5" Margin="1.5" />
-                                                    </DataTemplate>
-                                                </BindableLayout.ItemTemplate>
-                                            </FlexLayout>
-                                        </VerticalStackLayout>
-                                    </Border>
+                                    <!-- The cell takes the spare height, so every round's bar sits on the same baseline however many dots it has. -->
+                                    <Grid RowDefinitions="*,Auto" RowSpacing="6" WidthRequest="46">
+                                        <Border BackgroundColor="{Binding Background}" Stroke="{Binding Stroke}" StrokeThickness="1" StrokeShape="RoundRectangle 8"
+                                                WidthRequest="46" MinimumHeightRequest="92" Padding="2,8" SemanticProperties.Description="{Binding Description}">
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer Command="{Binding SelectCommand}" />
+                                            </Border.GestureRecognizers>
+                                            <VerticalStackLayout Spacing="3" HorizontalOptions="Center">
+                                                <Label Text="{Binding Number}" Style="{StaticResource Caption}" HorizontalTextAlignment="Center" />
+                                                <Label Text="{Binding Result}" TextColor="{Binding ResultColor}" FontFamily="OpenSansSemibold" FontSize="13" HorizontalTextAlignment="Center" />
+                                                <Label Text="{Binding Side}" Style="{StaticResource Caption}" FontSize="10" HorizontalTextAlignment="Center" />
+                                                <FlexLayout Wrap="Wrap" JustifyContent="Center" WidthRequest="40" BindableLayout.ItemsSource="{Binding Dots}">
+                                                    <BindableLayout.ItemTemplate>
+                                                        <DataTemplate x:DataType="vm:DotItem">
+                                                            <Ellipse WidthRequest="{Binding Size}" HeightRequest="{Binding Size}" Fill="{Binding Fill}" Stroke="{Binding Stroke}" StrokeThickness="1.5" Margin="1.5" />
+                                                        </DataTemplate>
+                                                    </BindableLayout.ItemTemplate>
+                                                </FlexLayout>
+                                            </VerticalStackLayout>
+                                        </Border>
+                                        <!-- Damage this round: bars share one scale across the match, the dashed line is the ADR. -->
+                                        <Grid Grid.Row="1" HeightRequest="80" IsVisible="{Binding HasDamage}">
+                                            <Grid.GestureRecognizers>
+                                                <TapGestureRecognizer Command="{Binding SelectCommand}" />
+                                            </Grid.GestureRecognizers>
+                                            <BoxView Color="{Binding BarColor}" WidthRequest="30" HeightRequest="{Binding BarHeight}" CornerRadius="3,3,0,0"
+                                                     HorizontalOptions="Center" VerticalOptions="End" />
+                                            <BoxView Color="{StaticResource Muted}" Opacity="0.7" HeightRequest="1" VerticalOptions="End"
+                                                     Margin="{Binding AdrMargin}" IsVisible="{Binding HasAdr}" />
+                                            <BoxView Color="{StaticResource Line}" HeightRequest="1" VerticalOptions="End" />
+                                            <Label Text="{Binding DamageText}" Style="{StaticResource Caption}" FontSize="11" TextColor="{StaticResource Text2}"
+                                                   HorizontalTextAlignment="Center" VerticalOptions="End" Margin="{Binding DamageTextMargin}" />
+                                        </Grid>
+                                    </Grid>
                                 </DataTemplate>
                             </BindableLayout.ItemTemplate>
                         </HorizontalStackLayout>
                     </ScrollView>
+                    <Label Text="{Binding RoundDamageCaption}" Style="{StaticResource Caption}" />
                 </VerticalStackLayout>
             </Border>
 

@@ -7,14 +7,22 @@ namespace Gloria.Core.Analysis;
 /// <param name="Deaths">Every death, suicides and world damage included.</param>
 /// <param name="Damage">Health taken from enemies, utility included, capped at the health they had left.</param>
 /// <param name="HeadshotKills">Enemy kills with a headshot.</param>
-public sealed record PlayerMatchStats(int Kills, int Deaths, int Damage, int HeadshotKills)
+/// <param name="DamageByRound">
+/// <see cref="Damage"/> split by round, indexed like <see cref="ParsedDemo.Rounds"/>. Damage dealt after a round
+/// ends, before the next one starts, counts for the round that ended.
+/// </param>
+public sealed record PlayerMatchStats(int Kills, int Deaths, int Damage, int HeadshotKills, IReadOnlyList<int> DamageByRound)
 {
+    /// <summary>Bump when what is counted changes, so stored demos are re-analyzed.</summary>
+    public const int Version = 1;
+
     /// <summary>How long after a round ends its kills and damage still count (the game waits about 7 s).</summary>
     private const int AfterRoundSeconds = 10;
 
     public static IReadOnlyDictionary<ulong, PlayerMatchStats> Compute(ParsedDemo demo)
     {
-        var tallies = demo.Players.DistinctBy(p => p.SteamId).ToDictionary(p => p.SteamId, _ => new Tally());
+        var rounds = demo.Rounds.Count;
+        var tallies = demo.Players.DistinctBy(p => p.SteamId).ToDictionary(p => p.SteamId, _ => new Tally(rounds));
         if (demo.Rounds.Count == 0)
             return tallies.ToDictionary(t => t.Key, t => t.Value.ToStats());
 
@@ -41,17 +49,22 @@ public sealed record PlayerMatchStats(int Kills, int Deaths, int Damage, int Hea
                     health[hurt.VictimSteamId] = after;
                     if (hurt.AttackerSteamId is { } attacker && attacker != hurt.VictimSteamId
                         && AreEnemies(demo, attacker, hurt.VictimSteamId, hurt.Tick, round))
-                        Get(tallies, attacker).Damage += before - after;
+                    {
+                        var tally = Get(tallies, attacker, rounds);
+                        tally.Damage += before - after;
+                        tally.DamageByRound[round] += before - after;
+                    }
+
                     break;
                 }
 
                 case PlayerDeathEvent death:
                 {
-                    Get(tallies, death.VictimSteamId).Deaths++;
+                    Get(tallies, death.VictimSteamId, rounds).Deaths++;
                     if (death.AttackerSteamId is not { } attacker || attacker == death.VictimSteamId)
                         break;
 
-                    var killer = Get(tallies, attacker);
+                    var killer = Get(tallies, attacker, rounds);
                     if (AreEnemies(demo, attacker, death.VictimSteamId, death.Tick, round))
                     {
                         killer.Kills++;
@@ -71,10 +84,10 @@ public sealed record PlayerMatchStats(int Kills, int Deaths, int Damage, int Hea
         return tallies.ToDictionary(t => t.Key, t => t.Value.ToStats());
     }
 
-    private static Tally Get(Dictionary<ulong, Tally> tallies, ulong steamId)
+    private static Tally Get(Dictionary<ulong, Tally> tallies, ulong steamId, int rounds)
     {
         if (!tallies.TryGetValue(steamId, out var tally))
-            tallies[steamId] = tally = new Tally();
+            tallies[steamId] = tally = new Tally(rounds);
         return tally;
     }
 
@@ -102,13 +115,14 @@ public sealed record PlayerMatchStats(int Kills, int Deaths, int Damage, int Hea
         return Team.None;
     }
 
-    private sealed class Tally
+    private sealed class Tally(int rounds)
     {
         public int Kills;
         public int Deaths;
         public int Damage;
         public int HeadshotKills;
+        public readonly int[] DamageByRound = new int[rounds];
 
-        public PlayerMatchStats ToStats() => new(Kills, Deaths, Damage, HeadshotKills);
+        public PlayerMatchStats ToStats() => new(Kills, Deaths, Damage, HeadshotKills, DamageByRound);
     }
 }

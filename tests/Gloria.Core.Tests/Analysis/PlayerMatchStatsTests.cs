@@ -32,7 +32,7 @@ public class PlayerMatchStatsTests
 
         var stats = PlayerMatchStats.Compute(demo);
 
-        Assert.Equal(new PlayerMatchStats(2, 1, 0, 1), stats[A]);
+        Assert.Equal((2, 1, 0, 1), (stats[A].Kills, stats[A].Deaths, stats[A].Damage, stats[A].HeadshotKills));
         Assert.Equal(1, stats[B].Deaths);
         Assert.Equal(1, stats[C].Deaths);
     }
@@ -98,7 +98,27 @@ public class PlayerMatchStatsTests
             .Hurt(2500, B, A, damage: 90, healthAfter: 10)
             .Build(3100);
 
-        Assert.Equal(180, PlayerMatchStats.Compute(demo)[A].Damage);
+        var stats = PlayerMatchStats.Compute(demo)[A];
+        Assert.Equal(180, stats.Damage);
+        Assert.Equal(new[] { 90, 90 }, stats.DamageByRound);
+    }
+
+    [Fact]
+    public void DamageIsSplitByRoundAndAddsUpToTheTotal()
+    {
+        // Round 1: 30 + 25 (the second just after the round ended); round 2: 40 + 8 of utility.
+        var demo = Match()
+            .Hurt(300, B, A, damage: 30, healthAfter: 70)
+            .Hurt(1100, C, A, damage: 25, healthAfter: 75)
+            .Hurt(2300, B, A, damage: 40, healthAfter: 60)
+            .Hurt(2400, C, A, "inferno", damage: 8, healthAfter: 92)
+            .Build(3100);
+
+        var stats = PlayerMatchStats.Compute(demo);
+
+        Assert.Equal(new[] { 55, 48 }, stats[A].DamageByRound);
+        Assert.Equal(stats[A].Damage, stats[A].DamageByRound.Sum());
+        Assert.Equal(new[] { 0, 0 }, stats[B].DamageByRound);
     }
 
     [Fact]

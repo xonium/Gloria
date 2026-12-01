@@ -43,7 +43,8 @@ public sealed class DemoImporter(
     private readonly DemoAnalyzer _analyzer = analyzer ?? new DemoAnalyzer();
 
     /// <summary>Parser and analysis versions of what this importer stores; demos stored under another key are older.</summary>
-    public string AnalysisVersionKey => _analyzer.VersionKeyFor(parser);
+    /// <summary>The analysis key plus the scoreboard numbers' version, which only the stored demos depend on.</summary>
+    public string AnalysisVersionKey => $"{_analyzer.VersionKeyFor(parser)}-k{PlayerMatchStats.Version}";
 
     public async Task<ImportResult> ImportAsync(string path, IProgress<ImportProgress>? progress = null, CancellationToken cancellationToken = default)
     {
@@ -170,6 +171,7 @@ public sealed class DemoImporter(
                 Deaths = s?.Deaths ?? 0,
                 Damage = s?.Damage ?? 0,
                 HeadshotKills = s?.HeadshotKills ?? 0,
+                DamageByRound = string.Join(',', s?.DamageByRound ?? new int[demo.Rounds.Count]),
             });
         }
 
