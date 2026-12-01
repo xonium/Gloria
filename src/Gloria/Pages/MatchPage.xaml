@@ -65,11 +65,11 @@
                     <Grid ColumnDefinitions="*,Auto">
                         <Label Text="{Binding Title}" Style="{StaticResource H2}" SemanticProperties.HeadingLevel="Level2" />
                         <HorizontalStackLayout Grid.Column="1" Spacing="14" VerticalOptions="Center" IsVisible="{Binding HasReplay}">
-                            <HorizontalStackLayout Spacing="6"><Ellipse WidthRequest="10" HeightRequest="10" Fill="#5aa2f0" VerticalOptions="Center" /><Label Text="CT" Style="{StaticResource Sub}" FontSize="12" /></HorizontalStackLayout>
-                            <HorizontalStackLayout Spacing="6"><Ellipse WidthRequest="10" HeightRequest="10" Fill="#e8a83a" VerticalOptions="Center" /><Label Text="T" Style="{StaticResource Sub}" FontSize="12" /></HorizontalStackLayout>
-                            <HorizontalStackLayout Spacing="6"><Ellipse WidthRequest="12" HeightRequest="12" Fill="#c9ccd3" Opacity="0.8" VerticalOptions="Center" /><Label Text="Smoke" Style="{StaticResource Sub}" FontSize="12" /></HorizontalStackLayout>
-                            <HorizontalStackLayout Spacing="6"><Ellipse WidthRequest="12" HeightRequest="12" Fill="#f06a23" Opacity="0.6" VerticalOptions="Center" /><Label Text="Fire" Style="{StaticResource Sub}" FontSize="12" /></HorizontalStackLayout>
-                            <HorizontalStackLayout Spacing="6"><BoxView WidthRequest="8" HeightRequest="8" Color="#ff4d4d" VerticalOptions="Center" /><Label Text="Bomb" Style="{StaticResource Sub}" FontSize="12" /></HorizontalStackLayout>
+                            <HorizontalStackLayout Spacing="6" VerticalOptions="Center"><Ellipse WidthRequest="10" HeightRequest="10" Fill="#5aa2f0" VerticalOptions="Center" /><Label Text="CT" Style="{StaticResource Sub}" FontSize="12" /></HorizontalStackLayout>
+                            <HorizontalStackLayout Spacing="6" VerticalOptions="Center"><Ellipse WidthRequest="10" HeightRequest="10" Fill="#e8a83a" VerticalOptions="Center" /><Label Text="T" Style="{StaticResource Sub}" FontSize="12" /></HorizontalStackLayout>
+                            <HorizontalStackLayout Spacing="6" VerticalOptions="Center"><Ellipse WidthRequest="12" HeightRequest="12" Fill="#c9ccd3" Opacity="0.8" VerticalOptions="Center" /><Label Text="Smoke" Style="{StaticResource Sub}" FontSize="12" /></HorizontalStackLayout>
+                            <HorizontalStackLayout Spacing="6" VerticalOptions="Center"><Ellipse WidthRequest="12" HeightRequest="12" Fill="#f06a23" Opacity="0.6" VerticalOptions="Center" /><Label Text="Fire" Style="{StaticResource Sub}" FontSize="12" /></HorizontalStackLayout>
+                            <HorizontalStackLayout Spacing="6" VerticalOptions="Center"><BoxView WidthRequest="8" HeightRequest="8" Color="#ff4d4d" VerticalOptions="Center" /><Label Text="Bomb" Style="{StaticResource Sub}" FontSize="12" /></HorizontalStackLayout>
                             <Button Text="{Binding LevelText}" Style="{StaticResource GhostButton}" Command="{Binding ToggleLevelCommand}" IsVisible="{Binding HasLevels}" MinimumHeightRequest="32" FontSize="13" />
                             <Button Text="{Binding Watch.ButtonText}" Style="{StaticResource GhostButton}" Command="{Binding Watch.WatchCommand}"
                                     IsEnabled="{Binding Watch.CanWatch}" ToolTipProperties.Text="{Binding Watch.Hint}"
