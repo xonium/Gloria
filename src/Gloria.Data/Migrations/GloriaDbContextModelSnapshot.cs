@@ -360,6 +360,23 @@ namespace Gloria.Data.Migrations
                     b.ToTable("Rounds");
                 });
 
+            modelBuilder.Entity("Gloria.Data.Entities.RoundReplayRecord", b =>
+                {
+                    b.Property<int>("DemoId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.HasKey("DemoId", "Number");
+
+                    b.ToTable("RoundReplays");
+                });
+
             modelBuilder.Entity("Gloria.Data.Entities.SettingRecord", b =>
                 {
                     b.Property<string>("Key")
@@ -438,6 +455,17 @@ namespace Gloria.Data.Migrations
                     b.Navigation("Demo");
                 });
 
+            modelBuilder.Entity("Gloria.Data.Entities.RoundReplayRecord", b =>
+                {
+                    b.HasOne("Gloria.Data.Entities.RoundRecord", "Round")
+                        .WithOne("Replay")
+                        .HasForeignKey("Gloria.Data.Entities.RoundReplayRecord", "DemoId", "Number")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Round");
+                });
+
             modelBuilder.Entity("Gloria.Data.Entities.SprayBulletRecord", b =>
                 {
                     b.HasOne("Gloria.Data.Entities.DemoRecord", "Demo")
@@ -458,6 +486,11 @@ namespace Gloria.Data.Migrations
                     b.Navigation("Rounds");
 
                     b.Navigation("SprayBullets");
+                });
+
+            modelBuilder.Entity("Gloria.Data.Entities.RoundRecord", b =>
+                {
+                    b.Navigation("Replay");
                 });
 #pragma warning restore 612, 618
         }

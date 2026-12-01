@@ -60,6 +60,102 @@
                 </BindableLayout.ItemTemplate>
             </FlexLayout>
 
+            <Border x:Name="RoundReplayCard" Style="{StaticResource Card}" BindingContext="{Binding Replay}" x:DataType="vm:RoundReplayViewModel">
+                <VerticalStackLayout Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="{Binding Title}" Style="{StaticResource H2}" SemanticProperties.HeadingLevel="Level2" />
+                        <HorizontalStackLayout Grid.Column="1" Spacing="14" VerticalOptions="Center" IsVisible="{Binding HasReplay}">
+                            <HorizontalStackLayout Spacing="6"><Ellipse WidthRequest="10" HeightRequest="10" Fill="#5aa2f0" VerticalOptions="Center" /><Label Text="CT" Style="{StaticResource Sub}" FontSize="12" /></HorizontalStackLayout>
+                            <HorizontalStackLayout Spacing="6"><Ellipse WidthRequest="10" HeightRequest="10" Fill="#e8a83a" VerticalOptions="Center" /><Label Text="T" Style="{StaticResource Sub}" FontSize="12" /></HorizontalStackLayout>
+                            <HorizontalStackLayout Spacing="6"><Ellipse WidthRequest="12" HeightRequest="12" Fill="#c9ccd3" Opacity="0.8" VerticalOptions="Center" /><Label Text="Smoke" Style="{StaticResource Sub}" FontSize="12" /></HorizontalStackLayout>
+                            <HorizontalStackLayout Spacing="6"><Ellipse WidthRequest="12" HeightRequest="12" Fill="#f06a23" Opacity="0.6" VerticalOptions="Center" /><Label Text="Fire" Style="{StaticResource Sub}" FontSize="12" /></HorizontalStackLayout>
+                            <HorizontalStackLayout Spacing="6"><BoxView WidthRequest="8" HeightRequest="8" Color="#ff4d4d" VerticalOptions="Center" /><Label Text="Bomb" Style="{StaticResource Sub}" FontSize="12" /></HorizontalStackLayout>
+                            <Button Text="{Binding LevelText}" Style="{StaticResource GhostButton}" Command="{Binding ToggleLevelCommand}" IsVisible="{Binding HasLevels}" MinimumHeightRequest="32" FontSize="13" />
+                        </HorizontalStackLayout>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,340" ColumnSpacing="20">
+                        <GraphicsView x:Name="RoundMapView" Drawable="{Binding Map}" HeightRequest="680" SemanticProperties.Description="Map replay of the round" />
+                        <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" RowSpacing="8" IsVisible="{Binding HasReplay}">
+                            <HorizontalStackLayout Spacing="10">
+                                <Label Text="{Binding ClockText}" Style="{StaticResource BigNumber}" FontSize="24" VerticalOptions="Center" />
+                                <Label Text="{Binding PhaseText}" Style="{StaticResource Sub}" FontSize="13" VerticalOptions="Center" LineBreakMode="WordWrap" MaximumWidthRequest="260" />
+                            </HorizontalStackLayout>
+                            <Label Grid.Row="1" Text="{Binding CtTitle}" Style="{StaticResource Overline}" TextColor="#5aa2f0" Margin="0,6,0,0" />
+                            <VerticalStackLayout Grid.Row="2" Spacing="4" BindableLayout.ItemsSource="{Binding CtRoster}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ReplayRosterRow">
+                                        <Grid ColumnDefinitions="4,*,60,46,Auto" ColumnSpacing="8" Opacity="{Binding Opacity}" HeightRequest="24">
+                                            <BoxView Color="{Binding TeamColor}" CornerRadius="2" />
+                                            <HorizontalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Center">
+                                                <Label Text="{Binding Name}" FontFamily="{Binding FontFamily}" TextColor="{Binding NameColor}" FontSize="13" LineBreakMode="TailTruncation" MaximumWidthRequest="120" />
+                                                <BoxView WidthRequest="7" HeightRequest="7" Color="#ff4d4d" IsVisible="{Binding HasBomb}" VerticalOptions="Center" />
+                                                <Label Text="{Binding KillsText}" Style="{StaticResource Caption}" FontSize="11" VerticalOptions="Center" />
+                                            </HorizontalStackLayout>
+                                            <ProgressBar Grid.Column="2" Progress="{Binding Health.Fraction}" ProgressColor="{Binding Health.Color}" VerticalOptions="Center" />
+                                            <Label Grid.Column="3" Text="{Binding Health.Health}" FontSize="12" HorizontalTextAlignment="End" VerticalOptions="Center" />
+                                            <Image Grid.Column="4" Source="{Binding Weapon.Icon}" IsVisible="{Binding Weapon.HasIcon}" HeightRequest="16" WidthRequest="48" Aspect="AspectFit" VerticalOptions="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                            <Label Grid.Row="3" Text="{Binding TTitle}" Style="{StaticResource Overline}" TextColor="#e8a83a" Margin="0,6,0,0" />
+                            <VerticalStackLayout Grid.Row="4" Spacing="4" BindableLayout.ItemsSource="{Binding TRoster}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ReplayRosterRow">
+                                        <Grid ColumnDefinitions="4,*,60,46,Auto" ColumnSpacing="8" Opacity="{Binding Opacity}" HeightRequest="24">
+                                            <BoxView Color="{Binding TeamColor}" CornerRadius="2" />
+                                            <HorizontalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Center">
+                                                <Label Text="{Binding Name}" FontFamily="{Binding FontFamily}" TextColor="{Binding NameColor}" FontSize="13" LineBreakMode="TailTruncation" MaximumWidthRequest="120" />
+                                                <BoxView WidthRequest="7" HeightRequest="7" Color="#ff4d4d" IsVisible="{Binding HasBomb}" VerticalOptions="Center" />
+                                                <Label Text="{Binding KillsText}" Style="{StaticResource Caption}" FontSize="11" VerticalOptions="Center" />
+                                            </HorizontalStackLayout>
+                                            <ProgressBar Grid.Column="2" Progress="{Binding Health.Fraction}" ProgressColor="{Binding Health.Color}" VerticalOptions="Center" />
+                                            <Label Grid.Column="3" Text="{Binding Health.Health}" FontSize="12" HorizontalTextAlignment="End" VerticalOptions="Center" />
+                                            <Image Grid.Column="4" Source="{Binding Weapon.Icon}" IsVisible="{Binding Weapon.HasIcon}" HeightRequest="16" WidthRequest="48" Aspect="AspectFit" VerticalOptions="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                            <Grid Grid.Row="5" RowDefinitions="Auto,*" RowSpacing="6" Margin="0,8,0,0">
+                                <Label Text="Round events" Style="{StaticResource Overline}" />
+                                <ScrollView Grid.Row="1">
+                                    <VerticalStackLayout Spacing="2" BindableLayout.ItemsSource="{Binding Feed}">
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:ReplayFeedItem">
+                                                <Grid ColumnDefinitions="38,8,*" ColumnSpacing="8" Padding="0,3" Opacity="{Binding Opacity}">
+                                                    <Grid.GestureRecognizers>
+                                                        <TapGestureRecognizer Command="{Binding SeekCommand}" />
+                                                    </Grid.GestureRecognizers>
+                                                    <Label Text="{Binding Time}" Style="{StaticResource Caption}" FontSize="12" VerticalOptions="Center" />
+                                                    <Ellipse Grid.Column="1" WidthRequest="7" HeightRequest="7" Fill="{Binding Color}" VerticalOptions="Center" />
+                                                    <Label Grid.Column="2" Text="{Binding Text}" FontSize="12" LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
+                                    </VerticalStackLayout>
+                                </ScrollView>
+                            </Grid>
+                        </Grid>
+                    </Grid>
+                    <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="8" IsVisible="{Binding HasReplay}">
+                        <Button Text="{Binding PlayText}" Style="{StaticResource PrimaryButton}" Command="{Binding PlayCommand}" WidthRequest="90" />
+                        <Button Grid.Column="1" Text="◀ 1 s" Style="{StaticResource GhostButton}" Command="{Binding StepBackCommand}" SemanticProperties.Description="Back one second" />
+                        <Button Grid.Column="2" Text="1 s ▶" Style="{StaticResource GhostButton}" Command="{Binding StepForwardCommand}" SemanticProperties.Description="Forward one second" />
+                        <Slider Grid.Column="3" Minimum="0" Maximum="{Binding MaxPosition}" Value="{Binding Position}" VerticalOptions="Center" Margin="8,0" SemanticProperties.Description="Round replay time" />
+                        <Border Grid.Column="4" BackgroundColor="#111316" Stroke="{StaticResource Line}" StrokeShape="RoundRectangle 9" Padding="3">
+                            <HorizontalStackLayout Spacing="2" BindableLayout.ItemsSource="{Binding Speeds}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:SpeedOption">
+                                        <Button Text="{Binding Label}" Command="{Binding SelectCommand}" BackgroundColor="{Binding Background}" TextColor="{Binding Foreground}" BorderWidth="0" MinimumHeightRequest="34" Padding="10,0" FontSize="13" />
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </HorizontalStackLayout>
+                        </Border>
+                    </Grid>
+                    <Label Style="{StaticResource Caption}" IsVisible="{Binding HasReplay}" Text="Pick a round below to replay it. Times are from the end of freeze time. Cones show where each player looks; the ring marks you. Tap an event to jump to just before it." />
+                </VerticalStackLayout>
+            </Border>
+
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="14">
                     <Grid ColumnDefinitions="*,Auto">

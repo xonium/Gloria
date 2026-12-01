@@ -28,6 +28,9 @@ public static class Display
 	public static readonly Color Text = Color.FromArgb("#eeeeea");
 	public static readonly Color Text2 = Color.FromArgb("#b9bbc0");
 	public static readonly Color Muted = Color.FromArgb("#8b8f97");
+	/// <summary>Team colors on the round replay's map and rosters.</summary>
+	public static readonly Color CtColor = Color.FromArgb("#5aa2f0");
+	public static readonly Color TColor = Color.FromArgb("#e8a83a");
 
 	/// <summary>
 	/// Colors for players shown together, e.g. lines on the Progress charts: the viewed profile is <see cref="Accent"/>,

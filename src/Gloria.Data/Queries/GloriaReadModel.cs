@@ -120,6 +120,35 @@ public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory
         return new MatchDetail(Summarize(demo, data), demo.TickRate, demo.AnalysisVersionKey, rounds, rows, opponents);
     }
 
+    /// <summary>One round's replay, with every player's name. Only that round's blob is loaded.</summary>
+    public async Task<RoundReplayDetail?> RoundReplayAsync(int demoId, int roundNumber, CancellationToken ct = default)
+    {
+        await using var db = dbFactory.CreateDbContext();
+        var demo = await db.Demos.AsNoTracking()
+            .Where(d => d.Id == demoId)
+            .Select(d => new { d.MapName, d.FilePath })
+            .FirstOrDefaultAsync(ct);
+        var round = await db.Rounds.AsNoTracking()
+            .Where(r => r.DemoId == demoId && r.Number == roundNumber)
+            .Select(r => new { r.Winner, Data = r.Replay == null ? null : r.Replay.Data })
+            .FirstOrDefaultAsync(ct);
+        if (demo is null || round is null)
+            return null;
+
+        var names = await db.DemoPlayers.AsNoTracking()
+            .Where(p => p.DemoId == demoId)
+            .Select(p => new { p.SteamId, p.Name })
+            .ToListAsync(ct);
+
+        return new RoundReplayDetail(
+            demo.MapName,
+            roundNumber,
+            round.Winner,
+            names.DistinctBy(n => n.SteamId).ToDictionary(n => n.SteamId, n => n.Name),
+            RoundReplayCodec.Decode(round.Data),
+            demo.FilePath is { } path && File.Exists(path));
+    }
+
     public async Task<EncounterDetail?> EncounterDetailAsync(int encounterId, CancellationToken ct = default)
     {
         await using var db = dbFactory.CreateDbContext();

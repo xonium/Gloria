@@ -35,3 +35,56 @@ public sealed record RoundFreezeEndEvent(int Tick) : DemoEvent(Tick);
 
 /// <summary>The match went live (after warmup or a restart).</summary>
 public sealed record MatchStartEvent(int Tick) : DemoEvent(Tick);
+
+public enum GrenadeKind : byte
+{
+    Smoke,
+    /// <summary>A molotov or incendiary fire.</summary>
+    Fire,
+    Flash,
+    HE,
+    Decoy,
+}
+
+public enum GrenadePhase : byte
+{
+    /// <summary>The grenade went off: it detonated, or the fire started burning.</summary>
+    Start,
+    /// <summary>The smoke faded, the fire went out or was put out, or the decoy exploded. Flashes and HEs have no end.</summary>
+    End,
+}
+
+/// <param name="ThrowerSteamId">Null when the game doesn't say. A fire's thrower is the owner of its entity.</param>
+/// <param name="EntityId">The grenade's entity, which pairs a start with its end.</param>
+public sealed record GrenadeEvent(
+    int Tick,
+    ulong? ThrowerSteamId,
+    GrenadeKind Kind,
+    GrenadePhase Phase,
+    int EntityId,
+    System.Numerics.Vector3 Position) : DemoEvent(Tick);
+
+public enum BombAction : byte
+{
+    BeginPlant,
+    AbortPlant,
+    Planted,
+    BeginDefuse,
+    AbortDefuse,
+    Defused,
+    Exploded,
+    Dropped,
+    PickedUp,
+}
+
+/// <param name="Position">
+/// Where it happened: the player's position, or for <see cref="BombAction.Dropped"/> where the bomb came to rest.
+/// </param>
+/// <param name="Site">'A' or 'B' for plants, defuses and explosions, by the nearer bombsite center; null otherwise.</param>
+public sealed record BombEvent(
+    int Tick,
+    ulong? PlayerSteamId,
+    BombAction Action,
+    System.Numerics.Vector3? Position,
+    char? Site = null,
+    bool HasKit = false) : DemoEvent(Tick);

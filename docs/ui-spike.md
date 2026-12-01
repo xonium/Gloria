@@ -96,6 +96,12 @@ src\Gloria\bin\Debug\net10.0-windows10.0.19041.0\win-x64\Gloria.exe
   - Cause: `RoundTracker.MatchStart` cleared the round in progress, but the match start is announced during the first live round.
   - Re-analysis adds one round per demo and about 6% more encounters.
   - Corrections are matched without the round number, so they survive the renumbering.
+- **Round replay:** done since the spike. The Match page replays the selected round on the radar, above the round strip.
+  - Stored at import, one `RoundReplays` row per round: every player sampled every 4 ticks (16 Hz, interpolated when drawn), plus kills, utility and bomb events. Delta-encoded and Brotli-compressed, about 470 kB per demo on 10 demos, against about 1.1 MB of encounter traces. Brotli's smallest size saved another 17% but made the import of one demo about 2 s slower, so it uses `Optimal`.
+  - Older demos get it on Re-analyze (the `-g` part of the analysis key); a demo whose file has moved says so instead.
+  - The map zooms to where the round's players went: the whole 1024 px radar fitted as a square left most of a wide card empty.
+  - The two teams' lists and the event list sit right of the map. Events still to come are dimmed, and tapping one jumps to 2 s before it.
+  - Checked by script with DevRecorder's `round` scene and a UI Automation script that presses Play and reads the slider.
 - **Profile switcher:** a plain picker rather than the designed menu.
 - **Folder watching:** startup rescan only; there's no file system watcher.
 - **Installed build, tested 2026-11-15:** `pack.ps1` 0.2.0, silent `Setup.exe`, then the Start-menu launcher.

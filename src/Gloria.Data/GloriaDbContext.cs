@@ -11,6 +11,8 @@ public sealed class GloriaDbContext(DbContextOptions<GloriaDbContext> options) :
 
     public DbSet<RoundRecord> Rounds => Set<RoundRecord>();
 
+    public DbSet<RoundReplayRecord> RoundReplays => Set<RoundReplayRecord>();
+
     public DbSet<SprayBulletRecord> SprayBullets => Set<SprayBulletRecord>();
 
     public DbSet<EncounterRecord> Encounters => Set<EncounterRecord>();
@@ -48,7 +50,16 @@ public sealed class GloriaDbContext(DbContextOptions<GloriaDbContext> options) :
             player.HasIndex(p => p.SteamId);
         });
 
-        modelBuilder.Entity<RoundRecord>(round => round.HasKey(r => new { r.DemoId, r.Number }));
+        modelBuilder.Entity<RoundRecord>(round =>
+        {
+            round.HasKey(r => new { r.DemoId, r.Number });
+            round.HasOne(r => r.Replay)
+                .WithOne(r => r.Round)
+                .HasForeignKey<RoundReplayRecord>(r => new { r.DemoId, r.Number })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<RoundReplayRecord>(replay => replay.HasKey(r => new { r.DemoId, r.Number }));
 
         modelBuilder.Entity<EncounterRecord>(encounter => encounter.HasIndex(e => new { e.PlayerSteamId, e.DemoId }));
 

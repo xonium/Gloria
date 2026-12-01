@@ -12,6 +12,7 @@ public partial class MatchPage : ContentPage
 		_viewModel = viewModel;
 		InitializeComponent();
 		BindingContext = viewModel;
+		viewModel.Replay.Redraw += (_, _) => RoundMapView.Invalidate();
 	}
 
 	protected override async void OnAppearing()
@@ -21,5 +22,11 @@ public partial class MatchPage : ContentPage
 		if (_appeared)
 			await _viewModel.ReloadAsync();
 		_appeared = true;
+	}
+
+	protected override void OnDisappearing()
+	{
+		base.OnDisappearing();
+		_viewModel.Replay.Stop();
 	}
 }

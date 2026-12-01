@@ -2,6 +2,7 @@ using Gloria.Core.Analysis;
 using Gloria.Core.Classification;
 using Gloria.Core.Encounters;
 using Gloria.Core.Ingestion;
+using Gloria.Core.Replays;
 using Gloria.Core.Weapons;
 using Gloria.Data.Entities;
 
@@ -83,6 +84,18 @@ public sealed record MatchDetail(
     IReadOnlyList<RoundSummary> Rounds,
     IReadOnlyList<EncounterRow> Encounters,
     IReadOnlyList<OpponentSummary> Opponents);
+
+/// <summary>A round's map replay, for the Match page.</summary>
+/// <param name="Names">Player names by SteamID.</param>
+/// <param name="Replay">Null for demos imported before round replays, or stored by a newer format.</param>
+/// <param name="FileAvailable">Whether the demo file is still where it was imported from, so it can be re-analyzed.</param>
+public sealed record RoundReplayDetail(
+    string MapName,
+    int RoundNumber,
+    Team Winner,
+    IReadOnlyDictionary<ulong, string> Names,
+    RoundReplay? Replay,
+    bool FileAvailable);
 
 /// <summary>Everything the encounter screen shows.</summary>
 public sealed record EncounterDetail(

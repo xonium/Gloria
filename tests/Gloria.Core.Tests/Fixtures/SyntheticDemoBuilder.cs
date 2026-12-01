@@ -19,7 +19,7 @@ public sealed class SyntheticDemoBuilder
     private readonly List<RoundInfo> _rounds = [];
 
     /// <summary>A player's scripted state. Null fields keep the default (standing still, facing +X).</summary>
-    public readonly record struct Pose(Vector3? Position = null, float? Yaw = null, float? Pitch = null, Vector3? Velocity = null, string? Weapon = null, int? Health = null);
+    public readonly record struct Pose(Vector3? Position = null, float? Yaw = null, float? Pitch = null, Vector3? Velocity = null, string? Weapon = null, int? Health = null, bool HasBomb = false);
 
     public SyntheticDemoBuilder Player(ulong id, Team team, Vector3 position)
     {
@@ -67,6 +67,13 @@ public sealed class SyntheticDemoBuilder
         return this;
     }
 
+    /// <summary>Adds any other event, such as a grenade or the bomb.</summary>
+    public SyntheticDemoBuilder Event(DemoEvent e)
+    {
+        _events.Add(e);
+        return this;
+    }
+
     /// <summary>View angles from the player's eye to the target's upper chest, plus a yaw offset.</summary>
     public (float Yaw, float Pitch) AimAt(ulong player, ulong target, float yawOffset = 0f, float pitchOffset = 0f)
     {
@@ -100,7 +107,8 @@ public sealed class SyntheticDemoBuilder
                     pose.Weapon ?? "weapon_ak47",
                     !dead,
                     team,
-                    Health: dead ? 0 : pose.Health ?? 100);
+                    Health: dead ? 0 : pose.Health ?? 100,
+                    HasBomb: !dead && pose.HasBomb);
 
                 ulong spottedBy = 0;
                 foreach (var s in _spotted.Where(s => s.Target == id && tick >= s.From && tick <= s.To))

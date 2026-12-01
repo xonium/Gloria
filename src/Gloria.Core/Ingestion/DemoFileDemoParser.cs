@@ -14,6 +14,8 @@ public sealed class DemoFileDemoParser : IDemoParser
     // 5: the first live round is no longer dropped when the match start is announced during it.
     // 6: hurt events carry the victim's remaining health, for damage per round.
     // 7: fire events carry the shooter's consecutive-shot counter, for sprays.
+    // Grenade and bomb events and the HasBomb flag were added later without a bump: they only feed the round replay,
+    // which has its own version (RoundReplay.Version), so the trainer's cached features stay valid.
     public int Version => 7;
 
     public async Task<ParsedDemo> ParseAsync(Stream demo, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
@@ -94,10 +96,13 @@ public sealed class DemoFileDemoParser : IDemoParser
             }
         };
 
+        WireReplayEvents(parser, events, Tick, SteamIdOf, out var settleDroppedBomb);
+
         // Sample after every command; a tick can span several commands, so later ones overwrite the row.
         parser.OnCommandFinishPersistent = () =>
         {
             ResolveShotCounters(events, pendingFires);
+            settleDroppedBomb();
             if (IsWarmup())
             {
                 return;
@@ -218,7 +223,132 @@ public sealed class DemoFileDemoParser : IDemoParser
             duck > 0.5f,
             pawn.Health,
             punch.Y,
-            punch.X);
+            punch.X,
+            CarriesBomb(pawn));
+    }
+
+    private static bool CarriesBomb(CCSPlayerPawn pawn)
+    {
+        foreach (var weapon in pawn.Weapons)
+        {
+            if (weapon is CC4)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Grenade and bomb events, for the round replay. <paramref name="settleDroppedBomb"/> runs after every command: it
+    /// moves the latest <see cref="BombAction.Dropped"/> event to where the bomb lies, since it falls or is thrown.
+    /// </summary>
+    private static void WireReplayEvents(
+        CsDemoParser parser,
+        List<DemoEvent> events,
+        Func<int> tick,
+        Func<CCSPlayerController?, ulong?> steamIdOf,
+        out Action settleDroppedBomb)
+    {
+        ulong? PawnOwner(CCSPlayerPawn? pawn) => steamIdOf(pawn?.Controller as CCSPlayerController);
+        static Vector3 At(float x, float y, float z) => new(x, y, z);
+        Vector3? PawnAt(CCSPlayerPawn? pawn) => pawn is { IsActive: true } ? At(pawn.Origin.X, pawn.Origin.Y, pawn.Origin.Z) : null;
+
+        void Grenade(CCSPlayerController? player, GrenadeKind kind, GrenadePhase phase, int entity, float x, float y, float z) =>
+            events.Add(new GrenadeEvent(tick(), steamIdOf(player), kind, phase, entity, At(x, y, z)));
+
+        var g = parser.Source1GameEvents;
+        g.SmokegrenadeDetonate += e => Grenade(e.Player, GrenadeKind.Smoke, GrenadePhase.Start, e.Entityid, e.X, e.Y, e.Z);
+        g.SmokegrenadeExpired += e => Grenade(e.Player, GrenadeKind.Smoke, GrenadePhase.End, e.Entityid, e.X, e.Y, e.Z);
+        g.HegrenadeDetonate += e => Grenade(e.Player, GrenadeKind.HE, GrenadePhase.Start, e.Entityid, e.X, e.Y, e.Z);
+        g.FlashbangDetonate += e => Grenade(e.Player, GrenadeKind.Flash, GrenadePhase.Start, e.Entityid, e.X, e.Y, e.Z);
+        g.DecoyStarted += e =>
+            events.Add(new GrenadeEvent(tick(), PawnOwner(e.PlayerPawn), GrenadeKind.Decoy, GrenadePhase.Start, e.Entityid, At(e.X, e.Y, e.Z)));
+        g.DecoyDetonate += e => Grenade(e.Player, GrenadeKind.Decoy, GrenadePhase.End, e.Entityid, e.X, e.Y, e.Z);
+
+        // inferno_startburn names no thrower, but the fire entity is owned by the thrower's pawn.
+        g.InfernoStartburn += e =>
+        {
+            var owner = parser.GetEntityByIndex<CInferno>(new CEntityIndex((uint)e.Entityid))?.OwnerEntity as CCSPlayerPawn;
+            events.Add(new GrenadeEvent(tick(), PawnOwner(owner), GrenadeKind.Fire, GrenadePhase.Start, e.Entityid, At(e.X, e.Y, e.Z)));
+        };
+        g.InfernoExpire += e => Grenade(null, GrenadeKind.Fire, GrenadePhase.End, e.Entityid, e.X, e.Y, e.Z);
+        g.InfernoExtinguish += e => Grenade(null, GrenadeKind.Fire, GrenadePhase.End, e.Entityid, e.X, e.Y, e.Z);
+
+        char? SiteNear(Vector3? at)
+        {
+            if (at is not { } p || parser.PlayerResource is not { } resource)
+            {
+                return null;
+            }
+
+            var a = resource.BombsiteCenterA;
+            var b = resource.BombsiteCenterB;
+            return Vector3.DistanceSquared(p, At(a.X, a.Y, a.Z)) <= Vector3.DistanceSquared(p, At(b.X, b.Y, b.Z)) ? 'A' : 'B';
+        }
+
+        // Plants, defuses and explosions happen at the bomb, so they share the planter's position.
+        Vector3? plantedAt = null;
+        void Bomb(CCSPlayerController? player, CCSPlayerPawn? pawn, BombAction action, bool hasKit = false)
+        {
+            var at = action switch
+            {
+                BombAction.Defused or BombAction.Exploded or BombAction.BeginDefuse or BombAction.AbortDefuse => plantedAt ?? PawnAt(pawn),
+                _ => PawnAt(pawn),
+            };
+            if (action == BombAction.Planted)
+            {
+                plantedAt = at;
+            }
+
+            var site = action is BombAction.BeginPlant or BombAction.AbortPlant or BombAction.Planted
+                or BombAction.BeginDefuse or BombAction.AbortDefuse or BombAction.Defused or BombAction.Exploded
+                ? SiteNear(at)
+                : null;
+            events.Add(new BombEvent(tick(), steamIdOf(player), action, at, site, hasKit));
+        }
+
+        g.RoundStart += _ => plantedAt = null;
+        g.BombBeginplant += e => Bomb(e.Player, e.PlayerPawn, BombAction.BeginPlant);
+        g.BombAbortplant += e => Bomb(e.Player, e.PlayerPawn, BombAction.AbortPlant);
+        g.BombPlanted += e => Bomb(e.Player, e.PlayerPawn, BombAction.Planted);
+        g.BombBegindefuse += e => Bomb(e.Player, e.PlayerPawn, BombAction.BeginDefuse, e.Haskit);
+        g.BombAbortdefuse += e => Bomb(e.Player, e.PlayerPawn, BombAction.AbortDefuse);
+        g.BombDefused += e => Bomb(e.Player, e.PlayerPawn, BombAction.Defused);
+        g.BombExploded += e => Bomb(e.Player, e.PlayerPawn, BombAction.Exploded);
+        g.BombPickup += e => Bomb(e.PlayerPawn?.Controller as CCSPlayerController, e.PlayerPawn, BombAction.PickedUp);
+
+        CC4? bomb = null;
+        var droppedIndex = -1;
+        parser.EntityEvents.CC4.Create += c4 => bomb = c4;
+        parser.EntityEvents.CC4.Delete += c4 =>
+        {
+            if (ReferenceEquals(bomb, c4))
+            {
+                bomb = null;
+            }
+        };
+        g.BombDropped += e =>
+        {
+            droppedIndex = events.Count;
+            Bomb(e.Player, e.PlayerPawn, BombAction.Dropped);
+        };
+        g.BombPickup += _ => droppedIndex = -1;
+        g.RoundStart += _ => droppedIndex = -1;
+
+        settleDroppedBomb = () =>
+        {
+            if (droppedIndex < 0 || droppedIndex >= events.Count || bomb is not { IsActive: true } c4 || c4.OwnerEntity is not null)
+            {
+                return;
+            }
+
+            if (events[droppedIndex] is BombEvent dropped)
+            {
+                events[droppedIndex] = dropped with { Position = At(c4.Origin.X, c4.Origin.Y, c4.Origin.Z) };
+            }
+        };
     }
 
     /// <summary>

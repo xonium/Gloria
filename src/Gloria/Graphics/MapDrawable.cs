@@ -14,7 +14,7 @@ public sealed class MapDrawable : IDrawable
 	// The view shows at least this much of the world across, so a close duel still shows its surroundings.
 	private const float MinSpanUnits = 1400;
 
-	private static readonly Color Background = Color.FromArgb("#111316");
+	private static readonly Color Background = MapPainter.Background;
 
 	public EncounterTrace? Trace { get; set; }
 
@@ -84,8 +84,8 @@ public sealed class MapDrawable : IDrawable
 		canvas.FillColor = Background.WithAlpha(0.35f);
 		canvas.FillRectangle(rect);
 
-		DrawPath(canvas, scene.OpponentX, scene.OpponentY, from, current, Display.Loss, ToScreen);
-		DrawPath(canvas, scene.PlayerX, scene.PlayerY, from, current, Display.Accent, ToScreen);
+		MapPainter.DrawPath(canvas, scene.OpponentX, scene.OpponentY, from, current, Display.Loss.WithAlpha(0.85f), ToScreen);
+		MapPainter.DrawPath(canvas, scene.PlayerX, scene.PlayerY, from, current, Display.Accent.WithAlpha(0.85f), ToScreen);
 
 		var me = ToScreen(scene.PlayerX[current], scene.PlayerY[current]);
 		var them = ToScreen(scene.OpponentX[current], scene.OpponentY[current]);
@@ -117,65 +117,13 @@ public sealed class MapDrawable : IDrawable
 			canvas.DrawCircle(at, 3.5f);
 		}
 
-		DrawPlayer(canvas, them, scene.OpponentYaw[current], Display.Loss, opponentDead, OpponentLabel);
-		DrawPlayer(canvas, me, scene.PlayerYaw[current], Display.Accent, playerDead, "You");
+		MapPainter.DrawPlayer(canvas, them, scene.OpponentYaw[current], Display.Loss, opponentDead, OpponentLabel);
+		MapPainter.DrawPlayer(canvas, me, scene.PlayerYaw[current], Display.Accent, playerDead, "You");
 		canvas.RestoreState();
 
 		canvas.FontColor = Display.Text2;
 		canvas.FontSize = 12;
 		var levelText = art.Lower is null ? "" : lower ? " · lower level" : " · upper level";
 		canvas.DrawString($"{map.Name}{levelText}", rect.X + 10, rect.Y + 8, rect.Width - 20, 16, HorizontalAlignment.Left, VerticalAlignment.Top);
-	}
-
-	private static void DrawPath(ICanvas canvas, float[] xs, float[] ys, int from, int to, Color color, Func<float, float, PointF> toScreen)
-	{
-		if (to <= from)
-			return;
-
-		var path = new PathF(toScreen(xs[from], ys[from]));
-		for (var i = from + 1; i <= to; i++)
-			path.LineTo(toScreen(xs[i], ys[i]));
-
-		canvas.StrokeColor = color.WithAlpha(0.85f);
-		canvas.StrokeSize = 2;
-		canvas.StrokeLineJoin = LineJoin.Round;
-		canvas.DrawPath(path);
-	}
-
-	/// <summary>A dot with a view cone; yaw is the game's, counter-clockwise from world +X, and screen y points down.</summary>
-	private static void DrawPlayer(ICanvas canvas, PointF at, float yaw, Color color, bool dead, string label)
-	{
-		if (dead)
-		{
-			canvas.StrokeColor = color;
-			canvas.StrokeSize = 2.5f;
-			canvas.DrawLine(at.X - 6, at.Y - 6, at.X + 6, at.Y + 6);
-			canvas.DrawLine(at.X - 6, at.Y + 6, at.X + 6, at.Y - 6);
-		}
-		else
-		{
-			const float coneLength = 46;
-			const float halfCone = 22;
-			var cone = new PathF(at);
-			for (var a = -halfCone; a <= halfCone; a += 4)
-			{
-				var radians = float.DegreesToRadians(yaw + a);
-				cone.LineTo(at.X + MathF.Cos(radians) * coneLength, at.Y - MathF.Sin(radians) * coneLength);
-			}
-
-			cone.Close();
-			canvas.FillColor = color.WithAlpha(0.22f);
-			canvas.FillPath(cone);
-
-			canvas.FillColor = color;
-			canvas.StrokeColor = Colors.White;
-			canvas.StrokeSize = 1.5f;
-			canvas.FillCircle(at, 6);
-			canvas.DrawCircle(at, 6);
-		}
-
-		canvas.FontColor = Display.Text;
-		canvas.FontSize = 11;
-		canvas.DrawString(label, at.X + 9, at.Y + 4, 140, 14, HorizontalAlignment.Left, VerticalAlignment.Top);
 	}
 }

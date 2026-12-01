@@ -18,6 +18,7 @@ public sealed class PlayerTimeline
         Scoped = 4,
         OnGround = 8,
         Ducking = 16,
+        HasBomb = 32,
     }
 
     private readonly Dictionary<ulong, int> _indexBySteamId;
@@ -123,7 +124,8 @@ public sealed class PlayerTimeline
             flags.HasFlag(StateFlags.Ducking),
             c.Health[row],
             c.PunchYaw[row],
-            c.PunchPitch[row]);
+            c.PunchPitch[row],
+            flags.HasFlag(StateFlags.HasBomb));
     }
 
     internal sealed class PlayerColumns(int capacity)
@@ -244,6 +246,7 @@ public sealed class PlayerTimelineBuilder
         if (state.IsScoped) flags |= PlayerTimeline.StateFlags.Scoped;
         if (state.IsOnGround) flags |= PlayerTimeline.StateFlags.OnGround;
         if (state.IsDucking) flags |= PlayerTimeline.StateFlags.Ducking;
+        if (state.HasBomb) flags |= PlayerTimeline.StateFlags.HasBomb;
         c.Flags[row] = flags;
     }
 

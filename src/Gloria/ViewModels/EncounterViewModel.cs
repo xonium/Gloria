@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.Windows.Input;
 using Gloria.Core.Analysis;
 using Gloria.Core.Classification;
@@ -167,8 +166,7 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 	private readonly GameArt _art;
 	private readonly DuelOutcomes _outcomes;
 	private readonly CorrectionStore _corrections;
-	private readonly Stopwatch _clock = new();
-	private IDispatcherTimer? _timer;
+	private readonly PlaybackClock _playback;
 	private EncounterDetail? _detail;
 	private EncounterTrace? _trace;
 	private int _startIndex;
@@ -215,6 +213,8 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 		NextCommand = new Command(async () => await OpenSibling(_detail?.NextId));
 		BackCommand = new Command(async () => await Shell.Current.GoToAsync(".."));
 		Speeds = [new SpeedOption(0.25, SelectSpeed), new SpeedOption(0.5, SelectSpeed) { IsSelected = true }, new SpeedOption(1, SelectSpeed)];
+		_playback = new PlaybackClock(Advance);
+		_playback.RunningChanged += running => IsPlaying = running;
 	}
 
 	/// <summary>Raised when the drawables changed and the graphics views must repaint.</summary>
@@ -374,11 +374,7 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 			await LoadAsync(id);
 	}
 
-	public void Stop()
-	{
-		_timer?.Stop();
-		IsPlaying = false;
-	}
+	public void Stop() => _playback.Stop();
 
 	private async Task LoadAsync(int id)
 	{
@@ -578,31 +574,14 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 		if (Position >= MaxPosition)
 			Position = 0;
 
-		_timer ??= CreateTimer();
-		_clock.Restart();
-		IsPlaying = true;
-		_timer.Start();
+		_playback.Start();
 	}
 
-	private IDispatcherTimer CreateTimer()
+	private bool Advance(double elapsed)
 	{
-		var timer = Application.Current!.Dispatcher.CreateTimer();
-		timer.Interval = TimeSpan.FromMilliseconds(16);
-		timer.Tick += (_, _) =>
-		{
-			var elapsed = _clock.Elapsed.TotalSeconds;
-			_clock.Restart();
-			var next = Position + elapsed * _speed * (_trace?.TickRate ?? 64);
-			if (next >= MaxPosition)
-			{
-				Position = MaxPosition;
-				Stop();
-				return;
-			}
-
-			Position = next;
-		};
-		return timer;
+		var next = Position + elapsed * _speed * (_trace?.TickRate ?? 64);
+		Position = Math.Min(next, MaxPosition);
+		return next < MaxPosition;
 	}
 
 	private void Step(int ticks)

@@ -3,6 +3,7 @@ using Gloria.Core.Analysis;
 using Gloria.Core.Classification;
 using Gloria.Core.Encounters;
 using Gloria.Core.Ingestion;
+using Gloria.Core.Replays;
 using Gloria.Data.Corrections;
 using Gloria.Data.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -26,8 +27,9 @@ public readonly record struct ImportProgress(ImportStage Stage, double Fraction)
 
 /// <param name="Outcome"><see cref="ImportStage.Done"/>, <see cref="ImportStage.Skipped"/> or <see cref="ImportStage.Failed"/>.</param>
 /// <param name="TraceBytes">Total size of the stored encounter traces.</param>
+/// <param name="ReplayBytes">Total size of the stored round replays.</param>
 /// <param name="Error">The whole exception when the import failed, for the log.</param>
-public sealed record ImportResult(ImportStage Outcome, int? DemoId, string? Message, int Encounters, long TraceBytes, TimeSpan Elapsed, string? Error = null);
+public sealed record ImportResult(ImportStage Outcome, int? DemoId, string? Message, int Encounters, long TraceBytes, TimeSpan Elapsed, string? Error = null, long ReplayBytes = 0);
 
 /// <summary>
 /// Imports one demo: hashes it, skips it if already imported, then parses and analyzes it once for every
@@ -42,9 +44,12 @@ public sealed class DemoImporter(
 {
     private readonly DemoAnalyzer _analyzer = analyzer ?? new DemoAnalyzer();
 
-    /// <summary>Parser and analysis versions of what this importer stores; demos stored under another key are older.</summary>
-    /// <summary>The analysis key plus the scoreboard numbers' version, which only the stored demos depend on.</summary>
-    public string AnalysisVersionKey => $"{_analyzer.VersionKeyFor(parser)}-k{PlayerMatchStats.Version}";
+    /// <summary>
+    /// Parser and analysis versions of what this importer stores; demos stored under another key are older. The
+    /// scoreboard numbers (-k) and round replays (-g) come after the analysis key: only stored demos depend on them,
+    /// not the trainer's cached features.
+    /// </summary>
+    public string AnalysisVersionKey => $"{_analyzer.VersionKeyFor(parser)}-k{PlayerMatchStats.Version}-g{RoundReplay.Version}";
 
     public async Task<ImportResult> ImportAsync(string path, IProgress<ImportProgress>? progress = null, CancellationToken cancellationToken = default)
     {
@@ -104,7 +109,8 @@ public sealed class DemoImporter(
             }
 
             var traceBytes = record.Encounters.Sum(e => (long)(e.Trace?.Length ?? 0));
-            return new ImportResult(ImportStage.Done, record.Id, null, record.Encounters.Count, traceBytes, stopwatch.Elapsed);
+            var replayBytes = record.Rounds.Sum(r => (long)(r.Replay?.Data.Length ?? 0));
+            return new ImportResult(ImportStage.Done, record.Id, null, record.Encounters.Count, traceBytes, stopwatch.Elapsed, ReplayBytes: replayBytes);
         }
         catch (OperationCanceledException)
         {
@@ -184,6 +190,7 @@ public sealed class DemoImporter(
                 FreezeEndTick = round.FreezeEndTick,
                 EndTick = round.EndTick,
                 Winner = round.Winner,
+                Replay = new RoundReplayRecord { Data = RoundReplayCodec.Encode(RoundReplayBuilder.Build(demo, round)) },
             });
         }
 

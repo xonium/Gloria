@@ -84,7 +84,7 @@ public sealed record CountItem(string Name, string Label, Rect Bar, Color Color)
 
 public sealed record OpponentItem(string Name, string Line);
 
-public sealed class MatchViewModel(GloriaReadModel readModel, ProfileState profiles, DemoDates dates) : ObservableObject, IQueryAttributable
+public sealed class MatchViewModel(GloriaReadModel readModel, ProfileState profiles, DemoDates dates, GameArt art) : ObservableObject, IQueryAttributable
 {
 	private MatchDetail? _detail;
 	private bool _isEditingDate;
@@ -101,6 +101,9 @@ public sealed class MatchViewModel(GloriaReadModel readModel, ProfileState profi
 	private string _roundDamageCaption = "";
 
 	public ObservableCollection<StatItem> Stats { get; } = [];
+
+	/// <summary>The selected round on the map. "Show all encounters" keeps the last round.</summary>
+	public RoundReplayViewModel Replay { get; } = new(readModel, art);
 
 	public ObservableCollection<RoundCell> Rounds { get; } = [];
 
@@ -277,8 +280,11 @@ public sealed class MatchViewModel(GloriaReadModel readModel, ProfileState profi
 		foreach (var e in rows)
 			Encounters.Add(EncounterItem.From(e));
 
-		RoundTitle = cell is null
-			? $"All encounters · {Encounters.Count}"
-			: $"Round {cell.Round.Number} · {cell.Side} side · {(cell.Round.Won switch { true => "won", false => "lost", _ => "result unknown" })} · {Encounters.Count} encounters";
+		var summary = cell is null
+			? null
+			: $"Round {cell.Round.Number} · {cell.Side} side · {(cell.Round.Won switch { true => "won", false => "lost", _ => "result unknown" })}";
+		RoundTitle = summary is null ? $"All encounters · {Encounters.Count}" : $"{summary} · {Encounters.Count} encounters";
+		if (cell is not null && _detail is { } d)
+			_ = Replay.LoadAsync(d.Summary.DemoId, cell.Round.Number, summary!, profiles.SteamId);
 	}
 }

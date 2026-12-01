@@ -12,6 +12,7 @@ namespace Gloria.Core.Ingestion;
 /// <see cref="Metrics.Recoil.Scale"/> times this; see <see cref="Metrics.Recoil"/>.
 /// </param>
 /// <param name="AimPunchPitch">Aim punch pitch in degrees; negative kicks the bullet upwards.</param>
+/// <param name="HasBomb">The player carries the C4 (held or not).</param>
 public readonly record struct PlayerTickState(
     int Tick,
     ulong SteamId,
@@ -28,7 +29,8 @@ public readonly record struct PlayerTickState(
     bool IsDucking = false,
     int Health = 100,
     float AimPunchYaw = 0,
-    float AimPunchPitch = 0)
+    float AimPunchPitch = 0,
+    bool HasBomb = false)
 {
     public const float StandingEyeHeight = 64.06f;
     public const float CrouchingEyeHeight = 46.04f;

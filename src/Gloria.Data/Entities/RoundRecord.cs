@@ -18,4 +18,6 @@ public sealed class RoundRecord
     public Team Winner { get; set; }
 
     public DemoRecord? Demo { get; set; }
+
+    public RoundReplayRecord? Replay { get; set; }
 }

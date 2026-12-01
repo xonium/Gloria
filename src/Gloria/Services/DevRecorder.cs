@@ -44,7 +44,8 @@ public sealed class DevRecorder
 				"replay" => recorder.ReplayAsync(),
 				"overview" => recorder.OverviewAsync(),
 				"compare" => recorder.CompareAsync(),
-				_ => throw new ArgumentException($"Unknown scene '{scene}'. Use replay, overview or compare."),
+				"round" => recorder.RoundAsync(),
+				_ => throw new ArgumentException($"Unknown scene '{scene}'. Use replay, overview, compare or round."),
 			});
 			recorder.WriteList();
 		}
@@ -86,6 +87,45 @@ public sealed class DevRecorder
 		vm.ShowPlaying(false);
 		await Task.Delay(100);
 		await CaptureAsync(card, 2.5);
+	}
+
+	/// <summary>
+	/// The Match page's round replay at 4×, for 40 s of the round from freeze end. GLORIA_RECORD_ROUND picks the round;
+	/// GLORIA_RECORD_FROM starts that many seconds after freeze end instead.
+	/// </summary>
+	private async Task RoundAsync()
+	{
+		await SettleAsync(1440, 1000);
+		if (_shell.CurrentPage is not ContentPage { BindingContext: MatchViewModel vm, Content: ScrollView scroll } page
+			|| page.FindByName<VisualElement>("RoundReplayCard") is not { } card)
+			throw new InvalidOperationException("Open a match first: GLORIA_START_ROUTE=match?demo=N.");
+
+		if (int.TryParse(Environment.GetEnvironmentVariable("GLORIA_RECORD_ROUND"), out var number)
+			&& vm.Rounds.FirstOrDefault(r => r.Round.Number == number) is { } round)
+			round.SelectCommand.Execute(null);
+
+		var replay = vm.Replay;
+		for (var i = 0; i < 50 && !replay.HasReplay; i++)
+			await Task.Delay(100);
+		if (!replay.HasReplay)
+			throw new InvalidOperationException("The round has no replay.");
+
+		await scroll.ScrollToAsync(card, ScrollToPosition.Start, animated: false);
+		var from = replay.Position;
+		if (double.TryParse(Environment.GetEnvironmentVariable("GLORIA_RECORD_FROM"), CultureInfo.InvariantCulture, out var later))
+			from += later;
+		var end = Math.Min(replay.MaxPosition, from + 40);
+		replay.Position = from;
+		await Task.Delay(500);
+		await CaptureAsync(card, 1);
+		const double speed = 4;
+		for (var position = from; position < end;)
+		{
+			position = Math.Min(position + speed * FrameSeconds, end);
+			replay.Position = position;
+			await Task.Delay(60);
+			await CaptureAsync(card, position < end ? FrameSeconds : 2.5);
+		}
 	}
 
 	/// <summary>The Overview with the sidebar: down past the habits to the recent matches, and back up.</summary>

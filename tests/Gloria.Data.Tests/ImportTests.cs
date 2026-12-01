@@ -273,7 +273,7 @@ public sealed class ImportTests : IDisposable
         Assert.Equal(ImportStage.Skipped, again.Outcome);
         Assert.True(result.Encounters > 0);
         TestContext.Current.SendDiagnosticMessage(
-            $"{Path.GetFileName(path)}: {result.Encounters} encounters, traces {result.TraceBytes / 1024} kB, {result.Elapsed.TotalSeconds:0.0} s");
+            $"{Path.GetFileName(path)}: {result.Encounters} encounters, traces {result.TraceBytes / 1024} kB, round replays {result.ReplayBytes / 1024} kB, {result.Elapsed.TotalSeconds:0.0} s");
 
         await using var db = _factory.CreateDbContext();
         var players = await db.Encounters.Select(e => e.PlayerSteamId).Distinct().CountAsync(ct);
@@ -311,6 +311,14 @@ public sealed class ImportTests : IDisposable
         var encounter = await readModel.EncounterDetailAsync(detail.Encounters[0].Id, ct);
         Assert.NotNull(encounter?.Trace);
         Assert.True(encounter.Trace.Count > 0);
+
+        // Every round has a replay with all ten players named.
+        Assert.Equal(await db.Rounds.CountAsync(ct), await db.RoundReplays.CountAsync(ct));
+        var replay = await readModel.RoundReplayAsync(match.DemoId, detail.Rounds[^1].Number, ct);
+        Assert.NotNull(replay?.Replay);
+        Assert.True(replay.FileAvailable);
+        Assert.Equal(10, replay.Replay.Players.Count);
+        Assert.All(replay.Replay.Players, p => Assert.True(replay.Names.ContainsKey(p.SteamId)));
     }
 
     private static string FirstDemoOrSkip()
