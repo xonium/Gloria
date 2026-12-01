@@ -49,6 +49,7 @@ public class DemoWatchTests
         Assert.True(DemoWatch.IsUiReady("ChangeGameUIState: CSGO_GAME_UI_STATE_INGAME -> CSGO_GAME_UI_STATE_MAINMENU"));
         Assert.False(DemoWatch.IsUiReady("ChangeGameUIState: CSGO_GAME_UI_STATE_MAINMENU -> CSGO_GAME_UI_STATE_LOADINGSCREEN"));
         Assert.Equal(@"C:\w\x.dem", DemoWatch.PlayingDemo(@"Demo contents for C:\w\x.dem:"));
+        Assert.True(DemoWatch.IsMenuMapConnected("CL:  Connected to 'loopback:1'"));
     }
 
     [Fact]

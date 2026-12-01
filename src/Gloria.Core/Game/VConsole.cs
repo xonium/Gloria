@@ -14,7 +14,12 @@ public static class VConsole
 
     public const int HeaderSize = 12;
 
-    /// <summary>The game prints this once it has replayed its console history to a new client.</summary>
+    /// <summary>
+    /// The banners around the console history the game replays to a new client. A client that connects while the game
+    /// is still starting gets neither.
+    /// </summary>
+    public const string BufferedMessages = "= VConsole Buffered Messages =";
+
     public const string EndOfBufferedMessages = "End VConsole Buffered Messages";
 
     private const ushort Version = 0x00D4;

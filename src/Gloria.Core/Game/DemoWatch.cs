@@ -64,6 +64,10 @@ public static partial class DemoWatch
         line.StartsWith("ChangeGameUIState:", StringComparison.Ordinal)
         && (line.EndsWith("CSGO_GAME_UI_STATE_MAINMENU", StringComparison.Ordinal) || line.EndsWith("CSGO_GAME_UI_STATE_INGAME", StringComparison.Ordinal));
 
+    /// <summary>The menu's background map has connected, about 2 s after the menu appears.</summary>
+    public static bool IsMenuMapConnected(string line) =>
+        line.StartsWith("CL:  Connected to 'loopback", StringComparison.Ordinal);
+
     /// <summary>
     /// Reads <c>status</c>. A demo shows "Client:  Connected [DEMO]"; the main menu runs its background map on a
     /// local server whose spawn group is <c>&lt;empty&gt;</c>.

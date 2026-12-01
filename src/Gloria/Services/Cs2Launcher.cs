@@ -65,7 +65,9 @@ public sealed class Cs2Launcher
 				&& (await console.QueryAsync("demo_info", ct)).Select(DemoWatch.PlayingDemo).OfType<string>()
 					.Any(p => string.Equals(Path.GetFullPath(p), Path.GetFullPath(request.DemoFile), StringComparison.OrdinalIgnoreCase));
 
-			if (state == Cs2State.InGame && !await MainThread.InvokeOnMainThreadAsync(confirmLeaveGame))
+			// Right after a cold start, status can look like a game while the menu's map loads; a CS2 that Gloria just
+			// started can't be in one.
+			if (state == Cs2State.InGame && !launched && !await MainThread.InvokeOnMainThreadAsync(confirmLeaveGame))
 				return "Left CS2 as it was.";
 
 			if (!alreadyPlaying)
@@ -132,16 +134,28 @@ public sealed class Cs2Launcher
 	}
 
 	/// <summary>
-	/// The menu is up once the game prints a UI state change. A CS2 that was already running may have dropped that line
-	/// from its buffered history, so for it an answer to <c>status</c> is enough.
+	/// The menu is up once the game prints a UI state change, live or in the history it replays (which can come many
+	/// seconds after connecting while the game starts). A CS2 that was already running may have dropped that line from
+	/// its history, so for it an answer to <c>status</c> is enough.
 	/// </summary>
 	private static async Task<bool> WaitUntilReadyAsync(VConsoleClient console, bool launched, CancellationToken ct)
 	{
-		if (!launched)
-			return DemoWatch.StateOf(await console.QueryAsync("status", ct)) != Cs2State.Unknown
-				|| await console.WaitForAsync(DemoWatch.IsUiReady, StartTimeout, ct) is not null;
+		if (!launched && DemoWatch.StateOf(await console.QueryAsync("status", ct)) != Cs2State.Unknown)
+			return true;
 
-		return console.SawUiReady || await console.WaitForAsync(DemoWatch.IsUiReady, StartTimeout, ct) is not null;
+		if (!await Within(console.UiReady, StartTimeout, ct))
+			return false;
+
+		// The menu's background map connects over loopback a moment later; until then, status could look like a game.
+		await Within(console.MenuMapConnected, TimeSpan.FromSeconds(10), ct);
+		return true;
+	}
+
+	private static async Task<bool> Within(Task task, TimeSpan timeout, CancellationToken ct)
+	{
+		await Task.WhenAny(task, Task.Delay(timeout, ct));
+		ct.ThrowIfCancellationRequested();
+		return task.IsCompleted;
 	}
 
 	private static void BringToFront()
@@ -170,6 +184,8 @@ internal sealed class VConsoleClient : IAsyncDisposable
 	private readonly Channel<string> _lines = Channel.CreateUnbounded<string>(new UnboundedChannelOptions { SingleReader = true });
 	private readonly CancellationTokenSource _stop = new();
 	private readonly TaskCompletionSource _history = new(TaskCreationOptions.RunContinuationsAsynchronously);
+	private readonly TaskCompletionSource _uiReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+	private readonly TaskCompletionSource _menuMap = new(TaskCreationOptions.RunContinuationsAsynchronously);
 	private readonly Task _reader;
 
 	private VConsoleClient(TcpClient tcp)
@@ -179,8 +195,13 @@ internal sealed class VConsoleClient : IAsyncDisposable
 		_reader = Task.Run(ReadAsync);
 	}
 
-	/// <summary>Whether the game's buffered history, replayed on connect, showed the menu or a game.</summary>
-	public bool SawUiReady { get; private set; }
+	/// <summary>Completes once any line, live or replayed history, showed the menu or a game.</summary>
+	public Task UiReady => _uiReady.Task;
+
+	/// <summary>Completes once the menu's background map has connected.</summary>
+	public Task MenuMapConnected => _menuMap.Task;
+
+	public bool SawUiReady => _uiReady.Task.IsCompleted;
 
 	public static async Task<VConsoleClient?> TryConnectAsync(CancellationToken ct)
 	{
@@ -196,7 +217,8 @@ internal sealed class VConsoleClient : IAsyncDisposable
 		}
 
 		var client = new VConsoleClient(tcp);
-		// The game replays its history first; wait for it so SawUiReady is known and old lines aren't taken as answers.
+		// A running game replays its history first; wait for it so SawUiReady is known and old lines aren't taken as
+		// answers. A game that is still starting replays it later, or never.
 		await Task.WhenAny(client._history.Task, Task.Delay(TimeSpan.FromSeconds(5), ct));
 		return client;
 	}
@@ -253,7 +275,8 @@ internal sealed class VConsoleClient : IAsyncDisposable
 	private async Task ReadAsync()
 	{
 		var header = new byte[VConsole.HeaderSize];
-		var live = false;
+		// A client that connects while CS2 is still starting gets no history and no banners: every line is live.
+		var inHistory = false;
 		try
 		{
 			while (!_stop.IsCancellationRequested)
@@ -266,25 +289,28 @@ internal sealed class VConsoleClient : IAsyncDisposable
 					continue;
 
 				var line = VConsole.PrintText(body);
-				if (!live)
+				if (DemoWatch.IsUiReady(line))
+					_uiReady.TrySetResult();
+				else if (DemoWatch.IsMenuMapConnected(line))
+					_menuMap.TrySetResult();
+				if (line.Contains(VConsole.EndOfBufferedMessages, StringComparison.Ordinal))
 				{
-					SawUiReady |= DemoWatch.IsUiReady(line);
-					if (line.Contains(VConsole.EndOfBufferedMessages, StringComparison.Ordinal))
-					{
-						live = true;
-						_history.TrySetResult();
-					}
-
+					inHistory = false;
+					_history.TrySetResult();
 					continue;
 				}
 
-				// Demo playback prints these many times a second; nothing waits for them.
-				if (!line.StartsWith("Ignoring CSVCMsg", StringComparison.Ordinal))
+				if (line.Contains(VConsole.BufferedMessages, StringComparison.Ordinal))
+					inHistory = true;
+
+				// Demo playback prints "Ignoring CSVCMsg…" many times a second; nothing waits for them.
+				if (!inHistory && !line.StartsWith("Ignoring CSVCMsg", StringComparison.Ordinal))
 					_lines.Writer.TryWrite(line);
 			}
 		}
-		catch (Exception ex) when (ex is OperationCanceledException or IOException or EndOfStreamException or ObjectDisposedException)
+		catch (Exception)
 		{
+			// The game quit or sent something unreadable; completing the channel ends every wait.
 		}
 		finally
 		{
