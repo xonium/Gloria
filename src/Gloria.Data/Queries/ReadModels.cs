@@ -88,26 +88,34 @@ public sealed record MatchDetail(
 /// <summary>A round's map replay, for the Match page.</summary>
 /// <param name="Names">Player names by SteamID.</param>
 /// <param name="Replay">Null for demos imported before round replays, or stored by a newer format.</param>
-/// <param name="FileAvailable">Whether the demo file is still where it was imported from, so it can be re-analyzed.</param>
+/// <param name="DemoFile">The demo file, when it is still where it was imported from.</param>
 public sealed record RoundReplayDetail(
     string MapName,
     int RoundNumber,
     Team Winner,
     IReadOnlyDictionary<ulong, string> Names,
     RoundReplay? Replay,
-    bool FileAvailable);
+    string? DemoFile)
+{
+    /// <summary>Whether the demo can be re-analyzed or watched in CS2.</summary>
+    public bool FileAvailable => DemoFile is not null;
+}
 
 /// <summary>Everything the encounter screen shows.</summary>
+/// <param name="PlayerName">The analyzed player's name in this demo.</param>
+/// <param name="DemoFile">The demo file, when it is still where it was imported from.</param>
 public sealed record EncounterDetail(
     EncounterRecord Record,
     string MapName,
     DateTimeOffset? PlayedAt,
+    string PlayerName,
     string OpponentName,
     int TickRate,
     double SecondsIntoRound,
     EncounterTrace? Trace,
     int? PreviousId,
-    int? NextId);
+    int? NextId,
+    string? DemoFile);
 
 /// <summary>Counts over a set of one player's encounters.</summary>
 /// <param name="MovingFirstShots">First shots above the weapon's accurate speed.</param>

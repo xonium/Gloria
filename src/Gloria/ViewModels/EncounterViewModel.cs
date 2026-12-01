@@ -198,13 +198,14 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 	private bool _hasTrace;
 	private bool _hasBullets;
 
-	public EncounterViewModel(GloriaReadModel readModel, DuelOutcomes outcomes, CorrectionStore corrections, UserModelTraining training, GameArt art)
+	public EncounterViewModel(GloriaReadModel readModel, DuelOutcomes outcomes, CorrectionStore corrections, UserModelTraining training, GameArt art, Cs2Launcher cs2)
 	{
 		_readModel = readModel;
 		_art = art;
 		_outcomes = outcomes;
 		_corrections = corrections;
 		Training = training;
+		Watch = new WatchInGame(cs2, WatchRequest);
 		RetrainCommand = new Command(async () => await Training.RetrainAsync());
 		PlayCommand = new Command(TogglePlay);
 		StepBackCommand = new Command(() => Step(-1));
@@ -221,6 +222,9 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 	public event EventHandler? Redraw;
 
 	public ReplayDrawable Replay { get; } = new();
+
+	/// <summary>Opens the demo in CS2 at the replay's position, following the analyzed player.</summary>
+	public WatchInGame Watch { get; }
 
 	public MapDrawable Map { get; } = new();
 
@@ -376,6 +380,16 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 
 	public void Stop() => _playback.Stop();
 
+	/// <summary>The replay's current tick, or the encounter's start without a trace.</summary>
+	private DemoWatchRequest? WatchRequest()
+	{
+		if (_detail is not { DemoFile: { } file } d)
+			return null;
+
+		var tick = _trace is { } trace ? trace.StartTick + (int)Math.Round(Position) : d.Record.StartTick;
+		return new DemoWatchRequest(file, Core.Game.DemoWatch.StartTick(tick, _tickRate), d.PlayerName);
+	}
+
 	private async Task LoadAsync(int id)
 	{
 		Stop();
@@ -383,6 +397,7 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 		if (_detail is not { } d)
 			return;
 
+		Watch.Reset(d.DemoFile);
 		var e = d.Record;
 		Title = $"Round {e.RoundNumber} · vs {d.OpponentName}";
 		Breadcrumb = $"{d.MapName} · {Display.ShortDate(d.PlayedAt)} / Round {e.RoundNumber} / vs {d.OpponentName}";

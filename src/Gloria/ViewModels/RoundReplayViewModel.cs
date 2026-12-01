@@ -110,6 +110,8 @@ public sealed class RoundReplayViewModel : ObservableObject
 	private RoundReplay? _replay;
 	private int _loads;
 	private (int Demo, int Round)? _loaded;
+	private string? _demoFile;
+	private string? _viewedName;
 	private double _position;
 	private double _maxPosition = 1;
 	private double _speed = 2;
@@ -122,10 +124,11 @@ public sealed class RoundReplayViewModel : ObservableObject
 	private string _ctTitle = "CT";
 	private string _tTitle = "T";
 
-	public RoundReplayViewModel(GloriaReadModel readModel, GameArt art)
+	public RoundReplayViewModel(GloriaReadModel readModel, GameArt art, Cs2Launcher cs2)
 	{
 		_readModel = readModel;
 		_art = art;
+		Watch = new WatchInGame(cs2, WatchRequest);
 		_playback = new PlaybackClock(Advance);
 		_playback.RunningChanged += running => IsPlaying = running;
 		PlayCommand = new Command(TogglePlay);
@@ -204,6 +207,14 @@ public sealed class RoundReplayViewModel : ObservableObject
 
 	public void Stop() => _playback.Stop();
 
+	/// <summary>Opens the demo in CS2 at the replay's position, following the viewed player.</summary>
+	public WatchInGame Watch { get; }
+
+	/// <summary>The replay's current tick, kept inside the round.</summary>
+	private DemoWatchRequest? WatchRequest() => _replay is { } replay && _demoFile is { } file
+		? new DemoWatchRequest(file, Core.Game.DemoWatch.StartTick(replay.StartTick + Position * replay.TickRate, replay.TickRate, replay.StartTick), _viewedName)
+		: null;
+
 	/// <param name="title">"Round 4 · CT side · won".</param>
 	public async Task LoadAsync(int demoId, int roundNumber, string title, ulong viewedSteamId)
 	{
@@ -233,6 +244,9 @@ public sealed class RoundReplayViewModel : ObservableObject
 			return;
 
 		_loaded = detail is null ? null : (demoId, roundNumber);
+		_demoFile = detail?.DemoFile;
+		_viewedName = detail?.Names.GetValueOrDefault(viewedSteamId);
+		Watch.Reset(detail?.Replay is null ? null : detail.DemoFile);
 
 		_replay = detail?.Replay;
 		Map.Replay = _replay;

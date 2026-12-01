@@ -71,8 +71,12 @@
                             <HorizontalStackLayout Spacing="6"><Ellipse WidthRequest="12" HeightRequest="12" Fill="#f06a23" Opacity="0.6" VerticalOptions="Center" /><Label Text="Fire" Style="{StaticResource Sub}" FontSize="12" /></HorizontalStackLayout>
                             <HorizontalStackLayout Spacing="6"><BoxView WidthRequest="8" HeightRequest="8" Color="#ff4d4d" VerticalOptions="Center" /><Label Text="Bomb" Style="{StaticResource Sub}" FontSize="12" /></HorizontalStackLayout>
                             <Button Text="{Binding LevelText}" Style="{StaticResource GhostButton}" Command="{Binding ToggleLevelCommand}" IsVisible="{Binding HasLevels}" MinimumHeightRequest="32" FontSize="13" />
+                            <Button Text="{Binding Watch.ButtonText}" Style="{StaticResource GhostButton}" Command="{Binding Watch.WatchCommand}"
+                                    IsEnabled="{Binding Watch.CanWatch}" ToolTipProperties.Text="{Binding Watch.Hint}"
+                                    SemanticProperties.Description="Watch round in CS2" MinimumHeightRequest="32" FontSize="13" />
                         </HorizontalStackLayout>
                     </Grid>
+                    <Label Text="{Binding Watch.Status}" IsVisible="{Binding Watch.HasStatus}" Style="{StaticResource Sub}" TextColor="{StaticResource Accent}" />
                     <Grid ColumnDefinitions="*,340" ColumnSpacing="20">
                         <GraphicsView x:Name="RoundMapView" Drawable="{Binding Map}" HeightRequest="680" SemanticProperties.Description="Map replay of the round" />
                         <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" RowSpacing="8" IsVisible="{Binding HasReplay}">

@@ -30,8 +30,12 @@
                         </Border>
                     </HorizontalStackLayout>
                     <Label Text="{Binding Subtitle}" Style="{StaticResource Sub}" />
+                    <Label Text="{Binding Watch.Status}" IsVisible="{Binding Watch.HasStatus}" Style="{StaticResource Sub}" TextColor="{StaticResource Accent}" />
                 </VerticalStackLayout>
                 <HorizontalStackLayout Grid.Column="1" Spacing="10" VerticalOptions="End">
+                    <Button Text="{Binding Watch.ButtonText}" Style="{StaticResource GhostButton}" Command="{Binding Watch.WatchCommand}"
+                            IsEnabled="{Binding Watch.CanWatch}" ToolTipProperties.Text="{Binding Watch.Hint}"
+                            SemanticProperties.Description="Watch in CS2" />
                     <Button Text="Previous" Style="{StaticResource GhostButton}" Command="{Binding PreviousCommand}" />
                     <Button Text="Next" Style="{StaticResource GhostButton}" Command="{Binding NextCommand}" />
                 </HorizontalStackLayout>

@@ -84,7 +84,7 @@ public sealed record CountItem(string Name, string Label, Rect Bar, Color Color)
 
 public sealed record OpponentItem(string Name, string Line);
 
-public sealed class MatchViewModel(GloriaReadModel readModel, ProfileState profiles, DemoDates dates, GameArt art) : ObservableObject, IQueryAttributable
+public sealed class MatchViewModel(GloriaReadModel readModel, ProfileState profiles, DemoDates dates, GameArt art, Cs2Launcher cs2) : ObservableObject, IQueryAttributable
 {
 	private MatchDetail? _detail;
 	private bool _isEditingDate;
@@ -103,7 +103,7 @@ public sealed class MatchViewModel(GloriaReadModel readModel, ProfileState profi
 	public ObservableCollection<StatItem> Stats { get; } = [];
 
 	/// <summary>The selected round on the map. "Show all encounters" keeps the last round.</summary>
-	public RoundReplayViewModel Replay { get; } = new(readModel, art);
+	public RoundReplayViewModel Replay { get; } = new(readModel, art, cs2);
 
 	public ObservableCollection<RoundCell> Rounds { get; } = [];
 

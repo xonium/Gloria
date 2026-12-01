@@ -78,6 +78,7 @@ public static class MauiProgram
 		builder.Services.AddSingleton<ImportQueue>();
 		builder.Services.AddSingleton<ProfileState>();
 		builder.Services.AddSingleton<GameArt>();
+		builder.Services.AddSingleton<Cs2Launcher>();
 		builder.Services.AddSingleton<ReferencePlayers>();
 		builder.Services.AddSingleton<UpdateService>();
 		builder.Services.AddSingleton<UpdateNotifier>();

@@ -146,7 +146,7 @@ public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory
             round.Winner,
             names.DistinctBy(n => n.SteamId).ToDictionary(n => n.SteamId, n => n.Name),
             RoundReplayCodec.Decode(round.Data),
-            demo.FilePath is { } path && File.Exists(path));
+            ExistingFile(demo.FilePath));
     }
 
     public async Task<EncounterDetail?> EncounterDetailAsync(int encounterId, CancellationToken ct = default)
@@ -158,12 +158,14 @@ public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory
 
         var demo = await db.Demos.AsNoTracking()
             .Where(d => d.Id == record.DemoId)
-            .Select(d => new { d.MapName, d.PlayedAt, d.TickRate })
+            .Select(d => new { d.MapName, d.PlayedAt, d.TickRate, d.FilePath })
             .SingleAsync(ct);
-        var opponent = await db.DemoPlayers
-            .Where(p => p.DemoId == record.DemoId && p.SteamId == record.OpponentSteamId)
-            .Select(p => p.Name)
-            .FirstOrDefaultAsync(ct);
+        var names = await db.DemoPlayers
+            .Where(p => p.DemoId == record.DemoId && (p.SteamId == record.OpponentSteamId || p.SteamId == record.PlayerSteamId))
+            .Select(p => new { p.SteamId, p.Name })
+            .ToListAsync(ct);
+        var opponent = names.FirstOrDefault(n => n.SteamId == record.OpponentSteamId)?.Name;
+        var player = names.FirstOrDefault(n => n.SteamId == record.PlayerSteamId)?.Name;
         var freezeEnd = await db.Rounds
             .Where(r => r.DemoId == record.DemoId && r.Number == record.RoundNumber)
             .Select(r => (int?)r.FreezeEndTick)
@@ -179,13 +181,17 @@ public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory
             record,
             demo.MapName,
             demo.PlayedAt,
+            player ?? record.PlayerSteamId.ToString(),
             opponent ?? record.OpponentSteamId.ToString(),
             demo.TickRate,
             (record.StartTick - (freezeEnd ?? record.StartTick)) / (double)Math.Max(demo.TickRate, 1),
             TraceCodec.Decode(record.Trace),
             index > 0 ? siblings[index - 1] : null,
-            index >= 0 && index < siblings.Count - 1 ? siblings[index + 1] : null);
+            index >= 0 && index < siblings.Count - 1 ? siblings[index + 1] : null,
+            ExistingFile(demo.FilePath));
     }
+
+    private static string? ExistingFile(string? path) => path is not null && File.Exists(path) ? path : null;
 
     /// <summary>Headline numbers for the last <paramref name="window"/> demos, compared with the window before.</summary>
     public async Task<OverviewData> OverviewAsync(ulong steamId, int window = 10, CancellationToken ct = default)
