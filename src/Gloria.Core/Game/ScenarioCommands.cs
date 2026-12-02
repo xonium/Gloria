@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using System.Text.RegularExpressions;
 using Gloria.Core.Ingestion;
 using Gloria.Core.Weapons;
@@ -20,6 +21,9 @@ namespace Gloria.Core.Game;
 /// whose they are. So the pawn of a bot is the one that appeared after adding it.</item>
 /// <item><c>setpos_exact</c> takes the feet, as the demo stores them; <c>getpos</c> prints the eyes. A position in
 /// the floor turns noclip on, so everyone is put a little above theirs.</item>
+/// <item>Only a thrown smoke blooms: a <c>smokegrenade_projectile</c> made with <c>ent_create</c> lies there as a
+/// dud, and it has no input that sets it off. So the player is put on the spot, looking down, and throws one:
+/// <c>slot4</c>, then <c>+attack</c> and <c>-attack</c> a moment apart (sent at once, nothing is thrown).</item>
 /// </list>
 /// </summary>
 public static partial class ScenarioCommands
@@ -131,6 +135,29 @@ public static partial class ScenarioCommands
         commands.Add($"ent_fire {N(pawn)} SetHealth {N(Math.Clamp(player.Health, 1, 100))}");
         return commands;
     }
+
+    /// <summary>
+    /// Puts the player where a smoke went off, looking at their feet with a smoke grenade out. Once it is in hand,
+    /// <see cref="ThrowPress"/> and then <see cref="ThrowRelease"/> drop it there.
+    /// </summary>
+    public static IReadOnlyList<string> HoldSmokeAt(Vector3 position) =>
+    [
+        $"setpos_exact {N(position.X)} {N(position.Y)} {N(position.Z + Lift)}",
+        "setang_exact 89 0 0",
+        "give weapon_smokegrenade",
+        "slot4",
+    ];
+
+    public const string ThrowPress = "+attack";
+
+    public const string ThrowRelease = "-attack";
+
+    /// <summary>Flips noclip, which a position inside the floor turns on; the answer says which way it went.</summary>
+    public const string ToggleNoclip = "noclip";
+
+    public static bool IsNoclipAnswer(string line) => line.StartsWith("noclip O", StringComparison.Ordinal);
+
+    public static bool IsNoclipOn(string line) => line.StartsWith("noclip ON", StringComparison.Ordinal);
 
     private static string TeamLetter(Team team) => team == Team.Terrorist ? "t" : "ct";
 

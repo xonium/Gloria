@@ -24,6 +24,10 @@ public sealed class Cs2Launcher
 	// After a map loads or a round restarts, the player's pawn takes a moment to appear.
 	private static readonly TimeSpan SpawnDelay = TimeSpan.FromSeconds(3);
 
+	// A grenade takes over a second to come out, and a press shorter than this doesn't throw it.
+	private static readonly TimeSpan SmokeDrawDelay = TimeSpan.FromSeconds(1.5);
+	private static readonly TimeSpan SmokeThrowDelay = TimeSpan.FromSeconds(0.7);
+
 	// CS2 skips to the first playable tick about 3 s after a demo loads; a jump sent before that would be undone.
 	private static readonly TimeSpan AutoSkipTimeout = TimeSpan.FromSeconds(6);
 
@@ -182,14 +186,34 @@ public sealed class Cs2Launcher
 					await console.SendAsync(command, ct);
 			}
 
+			// Last, so the smokes have most of their time left: the player drops each one where it went off.
+			if (scenario.Smokes.Count > 0)
+				progress.Report("Throwing the smokes…");
+			foreach (var smoke in scenario.Smokes)
+			{
+				foreach (var command in ScenarioCommands.HoldSmokeAt(smoke))
+					await console.SendAsync(command, ct);
+				await Task.Delay(SmokeDrawDelay, ct);
+				await console.SendAsync(ScenarioCommands.ThrowPress, ct);
+				await Task.Delay(SmokeThrowDelay, ct);
+				await console.SendAsync(ScenarioCommands.ThrowRelease, ct);
+				await Task.Delay(SmokeThrowDelay, ct);
+			}
+
 			foreach (var command in ScenarioCommands.PlacePlayer(mine, scenario.Player))
 				await console.SendAsync(command, ct);
 
+			// A spot inside the floor turns noclip on. Flipping it says which way it was; flip it back if it was off.
+			var noclip = await console.QueryAsync(ScenarioCommands.ToggleNoclip, TimeSpan.FromSeconds(1), ScenarioCommands.IsNoclipAnswer, ct);
+			if (noclip.Any(ScenarioCommands.IsNoclipOn))
+				await console.SendAsync(ScenarioCommands.ToggleNoclip, ct);
+
 			BringToFront();
 			var opponents = placed == 1 ? "1 opponent" : $"{placed} opponents";
+			var smokes = scenario.Smokes.Count switch { 0 => "", 1 => " and 1 smoke", var n => $" and {n} smokes" };
 			return placed < scenario.Opponents.Count
 				? $"In CS2 on {scenario.Map}, but only {opponents} of {scenario.Opponents.Count} could be placed."
-				: $"In CS2 on {scenario.Map} with {opponents} in place. They stand still; press again to reset.";
+				: $"In CS2 on {scenario.Map} with {opponents}{smokes} in place. The opponents stand still; press again to reset.";
 		}
 		catch (OperationCanceledException) when (ct.IsCancellationRequested)
 		{

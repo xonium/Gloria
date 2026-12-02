@@ -38,12 +38,30 @@ public class ScenarioTests
     }
 
     [Fact]
+    public void From_TakesTheSmokesThatAreUpAtTheTick()
+    {
+        Assert.Equal([new Vector3(1, 2, 3)], Scenario.From(Replay(), "de_mirage", tick: 1008, Me)!.Smokes);
+        Assert.Empty(Scenario.From(Replay(), "de_mirage", tick: 1000, Me)!.Smokes);
+    }
+
+    [Fact]
+    public void HoldSmokeAt_PutsThePlayerOnTheSpotLookingDown()
+    {
+        Assert.Equal(
+            ["setpos_exact 100 -200.5 34", "setang_exact 89 0 0", "give weapon_smokegrenade", "slot4"],
+            ScenarioCommands.HoldSmokeAt(new Vector3(100, -200.5f, 32)));
+        Assert.True(ScenarioCommands.IsNoclipOn("noclip ON"));
+        Assert.True(ScenarioCommands.IsNoclipAnswer("noclip OFF"));
+        Assert.False(ScenarioCommands.IsNoclipOn("noclip OFF"));
+    }
+
+    [Fact]
     public void IsStockMap_IsFalseForWorkshopMaps()
     {
         var player = new ScenarioPlayer(Team.Terrorist, default, 0, 100, null);
-        Assert.True(new Scenario("de_dust2", player, []).IsStockMap);
-        Assert.False(new Scenario("workshop/3070428976/de_cache", player, []).IsStockMap);
-        Assert.False(new Scenario("", player, []).IsStockMap);
+        Assert.True(new Scenario("de_dust2", player, [], []).IsStockMap);
+        Assert.False(new Scenario("workshop/3070428976/de_cache", player, [], []).IsStockMap);
+        Assert.False(new Scenario("", player, [], []).IsStockMap);
     }
 
     [Fact]
@@ -151,6 +169,14 @@ public class ScenarioTests
             Player(Rifler, Team.Terrorist, 300, true, new TraceWeapon(1000, "glock"), new TraceWeapon(1004, "ak47")),
             Player(Dead, Team.Terrorist, 400, false, new TraceWeapon(1000, "ak47")),
             Player(Knifer, Team.Terrorist, 500, true, new TraceWeapon(1000, "glock"), new TraceWeapon(1004, "knife_karambit")),
-        ], [], [], []);
+        ],
+        [],
+        [
+            // Up from tick 1004; an earlier one that has faded; and a fire, which isn't a smoke.
+            new ReplayUtility(GrenadeKind.Smoke, Rifler, new Vector3(1, 2, 3), 1004, 2400),
+            new ReplayUtility(GrenadeKind.Smoke, Rifler, new Vector3(9, 9, 9), 900, 1000),
+            new ReplayUtility(GrenadeKind.Fire, Rifler, new Vector3(5, 5, 5), 1000, 1400),
+        ],
+        []);
     }
 }

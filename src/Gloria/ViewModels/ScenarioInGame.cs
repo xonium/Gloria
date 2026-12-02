@@ -31,7 +31,7 @@ public sealed class ScenarioInGame : ObservableObject
 	/// <summary>Why the button is off, or what it does.</summary>
 	public string Hint => !_launcher.IsInstalled ? "CS2 isn't installed in a Steam library."
 		: !_available ? "This demo was imported before round replays. Re-analyze it to get its scenarios."
-		: "Starts a practice round in CS2 on this map, with you and the opponents where you stood at this moment, facing as they did. The opponents stand still.";
+		: "Starts a practice round in CS2 on this map, with you and the opponents where you stood at this moment, facing as they did, and the smokes that were up. The opponents stand still.";
 
 	public string ButtonText => _isBusy ? "Setting up in CS2…" : "Replay scenario";
 

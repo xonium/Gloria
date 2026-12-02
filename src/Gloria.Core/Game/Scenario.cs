@@ -16,7 +16,8 @@ public sealed record ScenarioPlayer(Team Team, Vector3 Position, float Yaw, int 
 /// A moment of a round to play again on a practice server: where the viewed player stood, and the living opponents
 /// around them, who become bots.
 /// </summary>
-public sealed record Scenario(string Map, ScenarioPlayer Player, IReadOnlyList<ScenarioPlayer> Opponents)
+/// <param name="Smokes">Where the smokes that were up at that moment went off.</param>
+public sealed record Scenario(string Map, ScenarioPlayer Player, IReadOnlyList<ScenarioPlayer> Opponents, IReadOnlyList<Vector3> Smokes)
 {
     /// <summary>A practice server holds five a side.</summary>
     public const int MaxOpponents = 5;
@@ -43,7 +44,11 @@ public sealed record Scenario(string Map, ScenarioPlayer Player, IReadOnlyList<S
             .Take(MaxOpponents)
             .Select(p => PlayerAt(p, sample, at))
             .ToList();
-        return new Scenario(map, PlayerAt(viewed, sample, at), opponents);
+        var smokes = replay.Utility
+            .Where(u => u.Kind == GrenadeKind.Smoke && u.StartTick <= at && at < u.EndTick)
+            .Select(u => u.Position)
+            .ToList();
+        return new Scenario(map, PlayerAt(viewed, sample, at), opponents, smokes);
     }
 
     private static bool IsAlive(ReplayPlayer player, int sample) =>
