@@ -49,8 +49,6 @@ public sealed class PlayerTimeline
         }
     }
 
-    public static PlayerTimeline Empty { get; } = new([], [], [], []);
-
     /// <summary>Tracked players; a player's position in this list is its local index.</summary>
     public IReadOnlyList<ulong> SteamIds { get; }
 

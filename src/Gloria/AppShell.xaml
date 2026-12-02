@@ -73,7 +73,7 @@
                 </Border>
                 <Border BackgroundColor="{StaticResource Panel}" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="12">
                     <VerticalStackLayout Spacing="2">
-                        <Label Text="{Binding Updates.StatusText}" Style="{StaticResource Caption}" IsVisible="{Binding Updates.IsNotReady}" />
+                        <Label Text="{Binding Updates.StatusText}" Style="{StaticResource Caption}" IsVisible="{Binding Updates.IsNotReady}" ToolTipProperties.Text="{Binding Updates.Error}" />
                         <Button Text="Check for updates" Command="{Binding CheckUpdatesCommand}" IsVisible="{Binding Updates.CanCheck}"
                                 BackgroundColor="Transparent" TextColor="{StaticResource AccentLight}" BorderWidth="0" Padding="0" MinimumHeightRequest="24" FontSize="12" HorizontalOptions="Start" />
                         <Label Text="{Binding AnalysisLabel}" Style="{StaticResource Caption}" />

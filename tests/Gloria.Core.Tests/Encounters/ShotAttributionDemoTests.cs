@@ -17,7 +17,7 @@ public class ShotAttributionDemoTests
     {
         var demo = await DemoFiles.ParseFirstOrSkipAsync();
         var index = DemoIndex.For(demo);
-        var kills = new EncounterSegmenter().SegmentAll(demo).Encounters.Where(e => e.Outcome == EncounterOutcome.Kill).ToList();
+        var kills = new EncounterSegmenter().SegmentAll(demo, TestContext.Current.CancellationToken).Encounters.Where(e => e.Outcome == EncounterOutcome.Kill).ToList();
         var withoutHit = kills
             .Where(e => StaticWeaponData.Instance.Classify(index.DeathOf(e.OpponentSteamId, e.StartTick, e.EndTick)!.Weapon) != WeaponClass.Other)
             .Where(e => !index.ShotsBy(e.PlayerSteamId).Any(s =>

@@ -22,9 +22,6 @@ public sealed class TraceChartDrawable : IDrawable
 
 	public float MaxY { get; set; } = 1;
 
-	/// <summary>A shaded band, e.g. "on the body".</summary>
-	public (float Low, float High)? Band { get; set; }
-
 	/// <summary>A dashed reference line, e.g. the weapon's accurate speed.</summary>
 	public float? Threshold { get; set; }
 
@@ -54,11 +51,6 @@ public sealed class TraceChartDrawable : IDrawable
 		float X(float t) => plot.Left + (t - t0) / span * plot.Width;
 		float Y(float v) => plot.Bottom - (Math.Clamp(v, MinY, MaxY) - MinY) / (MaxY - MinY) * plot.Height;
 
-		if (Band is { } band)
-		{
-			canvas.FillColor = Color.FromArgb("#1d3354");
-			canvas.FillRectangle(plot.Left, Y(band.High), plot.Width, Y(band.Low) - Y(band.High));
-		}
 
 		canvas.FontColor = Display.Muted;
 		canvas.FontSize = 11;

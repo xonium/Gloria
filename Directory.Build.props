@@ -7,4 +7,9 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
 
+  <!-- The libraries build clean; keep them that way. The MAUI app has XAML compiler warnings of its own. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Gloria.Core' or '$(MSBuildProjectName)' == 'Gloria.Data' or '$(MSBuildProjectName)' == 'Gloria.Ml'">
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
 </Project>

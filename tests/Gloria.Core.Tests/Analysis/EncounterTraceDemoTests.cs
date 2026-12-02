@@ -13,7 +13,7 @@ public class EncounterTraceDemoTests
         var demo = await DemoFiles.ParseFirstOrSkipAsync();
         var output = TestContext.Current.TestOutputHelper!;
         var index = DemoIndex.For(demo);
-        var kills = new EncounterSegmenter().SegmentAll(demo).Encounters.Where(e => e.Outcome == EncounterOutcome.Kill).ToList();
+        var kills = new EncounterSegmenter().SegmentAll(demo, TestContext.Current.CancellationToken).Encounters.Where(e => e.Outcome == EncounterOutcome.Kill).ToList();
         var checkedKills = 0;
 
         foreach (var encounter in kills)
