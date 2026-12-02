@@ -10,6 +10,8 @@
   <!-- The libraries build clean; keep them that way. The MAUI app has XAML compiler warnings of its own. -->
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Gloria.Core' or '$(MSBuildProjectName)' == 'Gloria.Data' or '$(MSBuildProjectName)' == 'Gloria.Ml'">
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- NuGet's vulnerability check: it also warns when nuget.org can't be reached, which must not fail a build. -->
+    <WarningsNotAsErrors>NU1900;NU1901;NU1902;NU1903;NU1904;NU1905</WarningsNotAsErrors>
   </PropertyGroup>
 
 </Project>
