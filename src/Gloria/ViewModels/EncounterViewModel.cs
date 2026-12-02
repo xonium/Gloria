@@ -207,6 +207,7 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 		_corrections = corrections;
 		Training = training;
 		Watch = new WatchInGame(cs2, WatchRequest);
+		Scenario = new ScenarioInGame(cs2, ScenarioAsync);
 		RetrainCommand = new Command(async () => await Training.RetrainAsync());
 		PlayCommand = new Command(TogglePlay);
 		StepBackCommand = new Command(() => Step(-1));
@@ -226,6 +227,9 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 
 	/// <summary>Opens the demo in CS2 at the replay's position, following the analyzed player.</summary>
 	public WatchInGame Watch { get; }
+
+	/// <summary>Sets up the replay's current moment on a practice server in CS2.</summary>
+	public ScenarioInGame Scenario { get; }
 
 	public MapDrawable Map { get; } = new();
 
@@ -391,6 +395,23 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 		return new DemoWatchRequest(file, Core.Game.DemoWatch.StartTick(tick, _tickRate), d.PlayerName);
 	}
 
+	/// <summary>The round at the replay's current tick: the opponent of this duel and the others alive then.</summary>
+	private async Task<Core.Game.Scenario?> ScenarioAsync()
+	{
+		if (_detail is not { } d)
+			return null;
+
+		var tick = _trace is { } trace ? trace.StartTick + (int)Math.Round(Position) : d.Record.StartTick;
+		var round = await _readModel.RoundReplayAsync(d.Record.DemoId, d.Record.RoundNumber);
+		if (round?.Replay is not { } replay)
+		{
+			Scenario.Reset(false);
+			return null;
+		}
+
+		return Core.Game.Scenario.From(replay, round.MapName, tick, d.Record.PlayerSteamId);
+	}
+
 	private async Task LoadAsync(int id)
 	{
 		Stop();
@@ -403,6 +424,7 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 		_detail = detail;
 
 		Watch.Reset(d.DemoFile);
+		Scenario.Reset(true);
 		var e = d.Record;
 		Title = $"Round {e.RoundNumber} · vs {d.OpponentName}";
 		Breadcrumb = $"{d.MapName} · {Display.ShortDate(d.PlayedAt)} / Round {e.RoundNumber} / vs {d.OpponentName}";

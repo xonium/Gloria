@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
-using System.Threading.Channels;
 using Gloria.Core.Game;
 
 namespace Gloria.Services;
@@ -10,15 +9,20 @@ namespace Gloria.Services;
 public sealed record DemoWatchRequest(string DemoFile, int Tick, string? PlayerName);
 
 /// <summary>
-/// Plays a demo in CS2 from a tick, following a player, through the game's VConsole socket (see <see cref="VConsole"/>).
-/// Starts CS2 through Steam when it isn't running; launch arguments aren't needed, so nothing in the game's files changes.
-/// One watch runs at a time: a new one cancels the one before.
+/// Plays a demo in CS2 from a tick, following a player, or sets up a moment of a round on a practice server, through
+/// the game's VConsole socket (see <see cref="VConsole"/>). Starts CS2 through Steam when it isn't running; launch
+/// arguments aren't needed, so nothing in the game's files changes. One of these runs at a time: a new one cancels
+/// the one before.
 /// </summary>
 public sealed class Cs2Launcher
 {
 	private static readonly TimeSpan StartTimeout = TimeSpan.FromMinutes(3);
 	private static readonly TimeSpan LoadTimeout = TimeSpan.FromSeconds(90);
 	private static readonly TimeSpan SeekTimeout = TimeSpan.FromSeconds(15);
+	private static readonly TimeSpan RestartTimeout = TimeSpan.FromSeconds(8);
+
+	// After a map loads or a round restarts, the player's pawn takes a moment to appear.
+	private static readonly TimeSpan SpawnDelay = TimeSpan.FromSeconds(3);
 
 	// CS2 skips to the first playable tick about 3 s after a demo loads; a jump sent before that would be undone.
 	private static readonly TimeSpan AutoSkipTimeout = TimeSpan.FromSeconds(6);
@@ -41,25 +45,11 @@ public sealed class Cs2Launcher
 			if (!File.Exists(request.DemoFile))
 				return $"The demo file is no longer at {request.DemoFile}.";
 
-			var launched = false;
-			if (!IsRunning())
-			{
-				progress.Report("Starting CS2…");
-				Process.Start(new ProcessStartInfo("steam://rungameid/730") { UseShellExecute = true });
-				launched = true;
-			}
+			var (opened, launched, failure) = await OpenAsync(progress, ct);
+			if (opened is null)
+				return failure;
 
-			await using var console = await ConnectAsync(ct);
-			if (console is null)
-				return "Couldn't reach CS2's console. Is it starting?";
-
-			if (launched || !console.SawUiReady)
-			{
-				progress.Report("Waiting for CS2's menu…");
-				if (!await WaitUntilReadyAsync(console, launched, ct))
-					return "CS2 didn't reach its menu in time.";
-			}
-
+			await using var console = opened;
 			var state = DemoWatch.StateOf(await console.QueryAsync("status", ct));
 			var alreadyPlaying = state == Cs2State.Demo
 				&& (await console.QueryAsync("demo_info", ct)).Select(DemoWatch.PlayingDemo).OfType<string>()
@@ -108,6 +98,144 @@ public sealed class Cs2Launcher
 			Interlocked.CompareExchange(ref _current, null, cts);
 			cts.Dispose();
 		}
+	}
+
+	/// <summary>
+	/// Sets up the scenario on a local practice server: loads the map unless CS2 is already on it, then puts the
+	/// player and the opponents in place. Returns what happened, for the status line.
+	/// </summary>
+	/// <param name="confirmLeaveGame">Asked when CS2 is in a game that loading the map would leave.</param>
+	public async Task<string> PlayScenarioAsync(Scenario scenario, IProgress<string> progress, Func<Task<bool>> confirmLeaveGame)
+	{
+		var cts = new CancellationTokenSource();
+		Interlocked.Exchange(ref _current, cts)?.Cancel();
+		var ct = cts.Token;
+
+		try
+		{
+			if (!scenario.IsStockMap)
+				return $"{scenario.Map} is a workshop map, which a scenario can't load yet.";
+
+			var (opened, launched, failure) = await OpenAsync(progress, ct);
+			if (opened is null)
+				return failure;
+
+			await using var console = opened;
+			var status = await console.QueryAsync("status", ct);
+			if (!ScenarioCommands.IsOn(status, scenario.Map))
+			{
+				if (DemoWatch.StateOf(status) == Cs2State.InGame && !launched && !await MainThread.InvokeOnMainThreadAsync(confirmLeaveGame))
+					return "Left CS2 as it was.";
+
+				progress.Report($"Loading {scenario.Map} in CS2…");
+				console.Drain();
+				foreach (var command in ScenarioCommands.LoadMap(scenario.Map))
+					await console.SendAsync(command, ct);
+				if (await console.WaitForAsync(l => ScenarioCommands.IsMapLoaded(l, scenario.Map), LoadTimeout, ct) is null)
+					return $"CS2 didn't load {scenario.Map}. Check its console for errors.";
+
+				await Task.Delay(SpawnDelay, ct);
+			}
+
+			progress.Report("Setting up the round…");
+			console.Drain();
+			foreach (var command in ScenarioCommands.Rules(scenario.Player.Team))
+				await console.SendAsync(command, ct);
+			await console.WaitForAsync(ScenarioCommands.IsRestarted, RestartTimeout, ct);
+			await Task.Delay(SpawnDelay, ct);
+
+			progress.Report("Placing the players…");
+			await console.SendAsync(ScenarioCommands.KickBots, ct);
+			var pawns = await PawnsAsync(console, ct);
+			if (pawns.Count != 1)
+				return "Couldn't find your player in CS2. Pick a team there, then try again.";
+
+			var mine = pawns.Single();
+			var placed = 0;
+			foreach (var bot in scenario.Opponents)
+			{
+				foreach (var command in ScenarioCommands.AddBot(bot))
+					await console.SendAsync(command, ct);
+
+				// The bot's pawn is the one that wasn't there before; it takes a moment to spawn.
+				for (var attempt = 0; attempt < 6; attempt++)
+				{
+					var now = await PawnsAsync(console, ct);
+					var added = now.Except(pawns).ToList();
+					pawns = now;
+					if (added.Count == 0)
+					{
+						await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
+						continue;
+					}
+
+					foreach (var command in ScenarioCommands.PlaceBot(added[0], bot))
+						await console.SendAsync(command, ct);
+					placed++;
+					break;
+				}
+			}
+
+			if (scenario.Opponents.Count > 0)
+			{
+				foreach (var command in ScenarioCommands.ResetDefaults(scenario.Opponents[0].Team))
+					await console.SendAsync(command, ct);
+			}
+
+			foreach (var command in ScenarioCommands.PlacePlayer(mine, scenario.Player))
+				await console.SendAsync(command, ct);
+
+			BringToFront();
+			var opponents = placed == 1 ? "1 opponent" : $"{placed} opponents";
+			return placed < scenario.Opponents.Count
+				? $"In CS2 on {scenario.Map}, but only {opponents} of {scenario.Opponents.Count} could be placed."
+				: $"In CS2 on {scenario.Map} with {opponents} in place. They stand still; press again to reset.";
+		}
+		catch (OperationCanceledException) when (ct.IsCancellationRequested)
+		{
+			return "";
+		}
+		catch (Exception ex) when (ex is SocketException or IOException or System.ComponentModel.Win32Exception)
+		{
+			return $"Couldn't control CS2: {ex.Message}";
+		}
+		finally
+		{
+			Interlocked.CompareExchange(ref _current, null, cts);
+			cts.Dispose();
+		}
+	}
+
+	private static async Task<IReadOnlySet<int>> PawnsAsync(VConsoleClient console, CancellationToken ct) =>
+		ScenarioCommands.Pawns(await console.QueryAsync(ScenarioCommands.FindPawns, TimeSpan.FromSeconds(2), ScenarioCommands.IsFindEnd, ct));
+
+	/// <summary>Starts CS2 if it isn't running, connects to its console and waits for the menu.</summary>
+	/// <returns>The console, or null with what went wrong; and whether CS2 was started here.</returns>
+	private static async Task<(VConsoleClient? Console, bool Launched, string Failure)> OpenAsync(IProgress<string> progress, CancellationToken ct)
+	{
+		var launched = false;
+		if (!IsRunning())
+		{
+			progress.Report("Starting CS2…");
+			Process.Start(new ProcessStartInfo("steam://rungameid/730") { UseShellExecute = true });
+			launched = true;
+		}
+
+		var console = await ConnectAsync(ct);
+		if (console is null)
+			return (null, launched, "Couldn't reach CS2's console. Is it starting?");
+
+		if (launched || !console.SawUiReady)
+		{
+			progress.Report("Waiting for CS2's menu…");
+			if (!await WaitUntilReadyAsync(console, launched, ct))
+			{
+				await console.DisposeAsync();
+				return (null, launched, "CS2 didn't reach its menu in time.");
+			}
+		}
+
+		return (console, launched, "");
 	}
 
 	private static bool IsRunning()
@@ -174,156 +302,4 @@ public sealed class Cs2Launcher
 
 	[DllImport("user32.dll")]
 	private static extern bool SetForegroundWindow(IntPtr hwnd);
-}
-
-/// <summary>A connection to CS2's VConsole: sends commands and reads the console's lines.</summary>
-internal sealed class VConsoleClient : IAsyncDisposable
-{
-	private readonly TcpClient _tcp;
-	private readonly NetworkStream _stream;
-	private readonly Channel<string> _lines = Channel.CreateUnbounded<string>(new UnboundedChannelOptions { SingleReader = true });
-	private readonly CancellationTokenSource _stop = new();
-	private readonly TaskCompletionSource _history = new(TaskCreationOptions.RunContinuationsAsynchronously);
-	private readonly TaskCompletionSource _uiReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
-	private readonly TaskCompletionSource _menuMap = new(TaskCreationOptions.RunContinuationsAsynchronously);
-	private readonly Task _reader;
-
-	private VConsoleClient(TcpClient tcp)
-	{
-		_tcp = tcp;
-		_stream = tcp.GetStream();
-		_reader = Task.Run(ReadAsync);
-	}
-
-	/// <summary>Completes once any line, live or replayed history, showed the menu or a game.</summary>
-	public Task UiReady => _uiReady.Task;
-
-	/// <summary>Completes once the menu's background map has connected.</summary>
-	public Task MenuMapConnected => _menuMap.Task;
-
-	public bool SawUiReady => _uiReady.Task.IsCompleted;
-
-	public static async Task<VConsoleClient?> TryConnectAsync(CancellationToken ct)
-	{
-		var tcp = new TcpClient();
-		try
-		{
-			await tcp.ConnectAsync("127.0.0.1", VConsole.Port, ct);
-		}
-		catch (SocketException)
-		{
-			tcp.Dispose();
-			return null;
-		}
-
-		var client = new VConsoleClient(tcp);
-		// A running game replays its history first; wait for it so SawUiReady is known and old lines aren't taken as
-		// answers. A game that is still starting replays it later, or never.
-		await Task.WhenAny(client._history.Task, Task.Delay(TimeSpan.FromSeconds(5), ct));
-		return client;
-	}
-
-	public async Task SendAsync(string command, CancellationToken ct)
-	{
-		await _stream.WriteAsync(VConsole.Command(command), ct);
-		// The console runs commands once per frame; spacing them keeps their order and lets a jump settle.
-		await Task.Delay(TimeSpan.FromMilliseconds(250), ct);
-	}
-
-	/// <summary>Drops the lines read so far, so a wait only sees what follows.</summary>
-	public void Drain()
-	{
-		while (_lines.Reader.TryRead(out _))
-		{
-		}
-	}
-
-	/// <summary>The first line that matches, or null after the timeout.</summary>
-	public async Task<string?> WaitForAsync(Func<string, bool> match, TimeSpan timeout, CancellationToken ct)
-	{
-		using var timer = CancellationTokenSource.CreateLinkedTokenSource(ct);
-		timer.CancelAfter(timeout);
-		try
-		{
-			await foreach (var line in _lines.Reader.ReadAllAsync(timer.Token))
-			{
-				if (match(line))
-					return line;
-			}
-		}
-		catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-		{
-		}
-
-		return null;
-	}
-
-	/// <summary>Runs a command and collects what the console prints in the next second.</summary>
-	public async Task<IReadOnlyList<string>> QueryAsync(string command, CancellationToken ct)
-	{
-		Drain();
-		await _stream.WriteAsync(VConsole.Command(command), ct);
-		var lines = new List<string>();
-		await WaitForAsync(line =>
-		{
-			lines.Add(line);
-			return line.StartsWith("#end", StringComparison.Ordinal);
-		}, TimeSpan.FromSeconds(1), ct);
-		return lines;
-	}
-
-	private async Task ReadAsync()
-	{
-		var header = new byte[VConsole.HeaderSize];
-		// A client that connects while CS2 is still starting gets no history and no banners: every line is live.
-		var inHistory = false;
-		try
-		{
-			while (!_stop.IsCancellationRequested)
-			{
-				await _stream.ReadExactlyAsync(header, _stop.Token);
-				var (type, length) = VConsole.ReadHeader(header);
-				var body = new byte[length];
-				await _stream.ReadExactlyAsync(body, _stop.Token);
-				if (type != "PRNT")
-					continue;
-
-				var line = VConsole.PrintText(body);
-				if (DemoWatch.IsUiReady(line))
-					_uiReady.TrySetResult();
-				else if (DemoWatch.IsMenuMapConnected(line))
-					_menuMap.TrySetResult();
-				if (line.Contains(VConsole.EndOfBufferedMessages, StringComparison.Ordinal))
-				{
-					inHistory = false;
-					_history.TrySetResult();
-					continue;
-				}
-
-				if (line.Contains(VConsole.BufferedMessages, StringComparison.Ordinal))
-					inHistory = true;
-
-				// Demo playback prints "Ignoring CSVCMsg…" many times a second; nothing waits for them.
-				if (!inHistory && !line.StartsWith("Ignoring CSVCMsg", StringComparison.Ordinal))
-					_lines.Writer.TryWrite(line);
-			}
-		}
-		catch (Exception)
-		{
-			// The game quit or sent something unreadable; completing the channel ends every wait.
-		}
-		finally
-		{
-			_history.TrySetResult();
-			_lines.Writer.TryComplete();
-		}
-	}
-
-	public async ValueTask DisposeAsync()
-	{
-		_stop.Cancel();
-		_tcp.Dispose();
-		await _reader.ConfigureAwait(false);
-		_stop.Dispose();
-	}
 }

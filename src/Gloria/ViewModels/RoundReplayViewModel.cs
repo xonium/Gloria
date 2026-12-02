@@ -112,6 +112,7 @@ public sealed class RoundReplayViewModel : ObservableObject
 	private (int Demo, int Round)? _loaded;
 	private string? _demoFile;
 	private string? _viewedName;
+	private string? _mapName;
 	private double _position;
 	private double _maxPosition = 1;
 	private double _speed = 2;
@@ -129,6 +130,7 @@ public sealed class RoundReplayViewModel : ObservableObject
 		_readModel = readModel;
 		_art = art;
 		Watch = new WatchInGame(cs2, WatchRequest);
+		Scenario = new ScenarioInGame(cs2, () => Task.FromResult(ScenarioNow()));
 		_playback = new PlaybackClock(Advance);
 		_playback.RunningChanged += running => IsPlaying = running;
 		PlayCommand = new Command(TogglePlay);
@@ -215,6 +217,13 @@ public sealed class RoundReplayViewModel : ObservableObject
 		? new DemoWatchRequest(file, Core.Game.DemoWatch.StartTick(replay.StartTick + Position * replay.TickRate, replay.TickRate, replay.StartTick), _viewedName)
 		: null;
 
+	/// <summary>Sets up the replay's position on a practice server in CS2.</summary>
+	public ScenarioInGame Scenario { get; }
+
+	private Core.Game.Scenario? ScenarioNow() => _replay is { } replay && _mapName is { } map
+		? Core.Game.Scenario.From(replay, map, replay.StartTick + Position * replay.TickRate, Map.ViewedSteamId)
+		: null;
+
 	/// <param name="title">"Round 4 · CT side · won".</param>
 	public async Task LoadAsync(int demoId, int roundNumber, string title, ulong viewedSteamId)
 	{
@@ -247,6 +256,8 @@ public sealed class RoundReplayViewModel : ObservableObject
 		_demoFile = detail?.DemoFile;
 		_viewedName = detail?.Names.GetValueOrDefault(viewedSteamId);
 		Watch.Reset(detail?.Replay is null ? null : detail.DemoFile);
+		_mapName = detail?.MapName;
+		Scenario.Reset(detail?.Replay is not null);
 
 		_replay = detail?.Replay;
 		Map.Replay = _replay;

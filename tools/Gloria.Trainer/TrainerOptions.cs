@@ -14,9 +14,10 @@ public sealed record TrainerOptions(
     bool Force,
     string? Player = null,
     string? Name = null,
-    string? Description = null)
+    string? Description = null,
+    IReadOnlyList<string>? ConsoleCommands = null)
 {
-    private static readonly string[] Known = ["extract", "train", "report", "publish", "reference", "bench"];
+    private static readonly string[] Known = ["extract", "train", "report", "publish", "reference", "bench", "console", "pawns"];
 
     public string FeatureDirectory => Path.Combine(OutputDirectory, "features");
 
@@ -48,6 +49,9 @@ public sealed record TrainerOptions(
             return null;
 
         var root = FindRepoRoot();
+        if (args[0] is "console" or "pawns")
+            return new TrainerOptions(commands, root, "", "", 1, false, ConsoleCommands: args[1..]);
+
         string demos = Path.Combine(root, "_demos"), output = Path.Combine(root, "artifacts", "training");
         int parallel = 2;
         var force = false;

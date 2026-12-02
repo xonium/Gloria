@@ -21,6 +21,10 @@ if (options is null)
           reference Analyze one player in the demos of --demos into a reference the app bundles, in
                     src/Gloria/Resources/Raw/references/ (e.g. --demos _demos/donk --player donk666)
           bench     Time each stage of importing the first demo (parse, analysis, replays, traces)
+          console   Send the console commands that follow to a running CS2 and print its answers;
+                    a number waits that many seconds (e.g. console "map de_mirage" 20 status)
+          pawns     Print every player and bot at the end of the demo that follows: position, angles,
+                    health, weapons (to check what a console command did, record a demo of it)
 
         Options:
           --demos <dir>         Demo folder (default: _demos)
@@ -57,6 +61,12 @@ try
                 break;
             case "bench":
                 await BenchCommand.RunAsync(options);
+                break;
+            case "console":
+                await ConsoleCommand.RunAsync(options.ConsoleCommands ?? []);
+                break;
+            case "pawns":
+                await PawnsCommand.RunAsync(options.ConsoleCommands is [var demo, ..] ? Path.GetFullPath(demo) : "");
                 break;
         }
     }
