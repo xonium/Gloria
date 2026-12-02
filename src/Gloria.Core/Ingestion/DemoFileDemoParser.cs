@@ -17,7 +17,7 @@ public sealed class DemoFileDemoParser : IDemoParser
     // 8: a round the demo ends in the middle of is kept, without a winner.
     // Grenade and bomb events and the HasBomb flag were added later without a bump: they only feed the round replay,
     // which has its own version (RoundReplay.Version), so the trainer's cached features stay valid.
-    public int Version => 8;
+    public int Version => 9;
 
     public async Task<ParsedDemo> ParseAsync(Stream demo, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
     {
@@ -89,6 +89,13 @@ public sealed class DemoFileDemoParser : IDemoParser
             if (SteamIdOf(e.Player) is { } victim)
             {
                 events.Add(new PlayerHurtEvent(Tick(), victim, SteamIdOf(e.Attacker), e.Weapon, e.DmgHealth, e.Hitgroup, e.Health));
+            }
+        };
+        parser.Source1GameEvents.PlayerBlind += e =>
+        {
+            if (SteamIdOf(e.Player) is { } victim && e.BlindDuration > 0)
+            {
+                events.Add(new PlayerBlindEvent(Tick(), victim, SteamIdOf(e.Attacker), e.BlindDuration));
             }
         };
         parser.Source1GameEvents.PlayerDeath += e =>

@@ -27,6 +27,11 @@ public sealed record PlayerDeathEvent(
     string Weapon,
     bool Headshot) : DemoEvent(Tick);
 
+/// <summary>A flashbang blinded a player.</summary>
+/// <param name="AttackerSteamId">Who threw it; a teammate or the victim themself too.</param>
+/// <param name="Seconds">How long the game says the blindness lasts, with its fade.</param>
+public sealed record PlayerBlindEvent(int Tick, ulong VictimSteamId, ulong? AttackerSteamId, float Seconds) : DemoEvent(Tick);
+
 public sealed record RoundStartEvent(int Tick) : DemoEvent(Tick);
 
 public sealed record RoundEndEvent(int Tick, Team Winner, int Reason) : DemoEvent(Tick);

@@ -15,6 +15,8 @@ public sealed class GloriaDbContext(DbContextOptions<GloriaDbContext> options) :
 
     public DbSet<SprayBulletRecord> SprayBullets => Set<SprayBulletRecord>();
 
+    public DbSet<HitGroupRecord> HitGroups => Set<HitGroupRecord>();
+
     public DbSet<EncounterRecord> Encounters => Set<EncounterRecord>();
 
     public DbSet<ProfileRecord> Profiles => Set<ProfileRecord>();
@@ -35,6 +37,14 @@ public sealed class GloriaDbContext(DbContextOptions<GloriaDbContext> options) :
             demo.HasMany(d => d.Rounds).WithOne(r => r.Demo).HasForeignKey(r => r.DemoId);
             demo.HasMany(d => d.Encounters).WithOne(e => e.Demo).HasForeignKey(e => e.DemoId);
             demo.HasMany(d => d.SprayBullets).WithOne(s => s.Demo).HasForeignKey(s => s.DemoId);
+            demo.HasMany(d => d.HitGroups).WithOne(h => h.Demo).HasForeignKey(h => h.DemoId);
+        });
+
+        modelBuilder.Entity<HitGroupRecord>(hits =>
+        {
+            hits.HasKey(h => new { h.DemoId, h.SteamId, h.Weapon });
+            hits.HasIndex(h => new { h.SteamId, h.DemoId });
+            hits.Property(h => h.Weapon).HasMaxLength(32);
         });
 
         modelBuilder.Entity<SprayBulletRecord>(spray =>

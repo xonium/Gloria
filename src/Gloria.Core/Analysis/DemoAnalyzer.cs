@@ -14,11 +14,13 @@ public sealed record AnalyzedEncounter(
     OutcomeLabels Labels);
 
 /// <param name="Sprays">Every player's sprays with full-auto guns, per bullet position.</param>
+/// <param name="HitGroups">Every player's shots and hits per gun and body part.</param>
 public sealed record DemoAnalysis(
     ParsedDemo Demo,
     IReadOnlyList<AnalyzedEncounter> Encounters,
     SegmentationResult Segmentation,
-    IReadOnlyList<SprayBulletStats> Sprays);
+    IReadOnlyList<SprayBulletStats> Sprays,
+    IReadOnlyList<HitGroupStats> HitGroups);
 
 /// <summary>Runs segmentation, metrics, features and outcome labels for every player of a parsed demo.</summary>
 public sealed class DemoAnalyzer(
@@ -34,7 +36,7 @@ public sealed class DemoAnalyzer(
 
     /// <summary>
     /// Changes whenever a stage that the encounters and their features depend on changes, so cached analysis output
-    /// can be invalidated. What only stored demos depend on (sprays, traces, scoreboard numbers, round replays) is
+    /// can be invalidated. What only stored demos depend on (sprays, hit groups, traces, scoreboard numbers, round replays) is
     /// versioned in the importer's key, so changing it leaves the trainer's cached features valid.
     /// <list type="bullet">
     /// <item>s, the segmenter: also covers <see cref="ShotAttribution"/> and the visibility sources.</item>
@@ -67,6 +69,6 @@ public sealed class DemoAnalyzer(
                 _labeler.Label(demo, encounter, m)));
         }
 
-        return new DemoAnalysis(demo, analyzed, segmentation, SprayAnalyzer.Compute(demo));
+        return new DemoAnalysis(demo, analyzed, segmentation, SprayAnalyzer.Compute(demo), HitGroupAnalyzer.Compute(demo));
     }
 }

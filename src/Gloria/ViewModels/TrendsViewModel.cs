@@ -72,6 +72,9 @@ public sealed record WeaponRow(
 	public Color PlayerDot => PlayerColor ?? Colors.Transparent;
 }
 
+/// <summary>A gun's row of the hit table: shots, the share that hit, and the hits' shares by body part.</summary>
+public sealed record HitRow(string Gun, string Shots, string Hit, string Head, string Body, string Limbs);
+
 /// <param name="Bar">Proportional bounds of the bar.</param>
 public sealed record CauseRow(string Name, string Tag, string Percent, Rect Bar, Color Color);
 
@@ -163,6 +166,23 @@ public sealed class TrendsViewModel : ObservableObject
 	public string GunNote { get => _gunNote; private set => Set(ref _gunNote, value); }
 
 	public ObservableCollection<WeaponRow> Weapons { get; } = [];
+
+	public ObservableCollection<WeaponRow> Situations { get; } = [];
+
+	public ObservableCollection<HitRow> Hits { get; } = [];
+
+	public bool HasSituations { get => _hasSituations; private set => Set(ref _hasSituations, value); }
+
+	public string SituationsNote { get => _situationsNote; private set => Set(ref _situationsNote, value); }
+
+	public bool HasHits { get => _hasHits; private set => Set(ref _hasHits, value); }
+
+	public string HitsNote { get => _hitsNote; private set => Set(ref _hitsNote, value); }
+
+	private bool _hasSituations;
+	private string _situationsNote = "";
+	private bool _hasHits;
+	private string _hitsNote = "";
 
 	public ObservableCollection<CauseRow> Causes { get; } = [];
 
@@ -257,6 +277,8 @@ public sealed class TrendsViewModel : ObservableObject
 		BuildCharts(players, data);
 		BuildGunCharts(players, data);
 		BuildWeapons(players, data);
+		BuildSituations(players, data);
+		BuildHits(players, data);
 		await BuildCausesAsync(players, data, refresh);
 	}
 
@@ -408,12 +430,69 @@ public sealed class TrendsViewModel : ObservableObject
 		}
 	}
 
+	/// <summary>Each situation a row, nearest first and then by who moved; with several players, a row per player under it.</summary>
+	private void BuildSituations(IReadOnlyList<ProfileRecord> players, IReadOnlyList<ProgressData> data)
+	{
+		Situations.Clear();
+		var flashed = data[0].Demos.Sum(d => d.Stats.Flashed);
+		SituationsNote = "Distance is at the first shot. Peeking means you were moving at first contact and they weren't; holding is the reverse. Contact comes from the spotted flag, so the movement split is rough."
+			+ (flashed == 1 ? " 1 duel was fought flashed and is left out of reaction times and habits."
+				: flashed > 1 ? $" {flashed} duels were fought flashed and are left out of reaction times and habits."
+				: "");
+		var names = data
+			.SelectMany(d => d.Situations)
+			.Select(s => s.Name)
+			.Distinct()
+			.OrderBy(n => Array.IndexOf(SituationOrder, n));
+		foreach (var name in names)
+		{
+			if (players.Count == 1)
+			{
+				Situations.Add(Row(name, data[0].Situations.First(s => s.Name == name).Stats));
+				continue;
+			}
+
+			Situations.Add(new WeaponRow(name, "", "", "", "", "", "", IsHeader: true));
+			for (var i = 0; i < players.Count; i++)
+			{
+				if (data[i].Situations.FirstOrDefault(s => s.Name == name) is { } stats)
+					Situations.Add(Row("", stats.Stats) with { Player = players[i].Name, PlayerColor = Display.SeriesColors[i] });
+			}
+		}
+
+		HasSituations = Situations.Count > 0;
+	}
+
+	private static readonly string[] SituationOrder = ["Close range", "Medium range", "Long range", "Peeking", "Holding", "Both moving", "Both still"];
+
+	/// <summary>The viewed player's guns with enough shots to say something, most used first.</summary>
+	private void BuildHits(IReadOnlyList<ProfileRecord> players, IReadOnlyList<ProgressData> data)
+	{
+		Hits.Clear();
+		foreach (var gun in data[0].Hits.Where(g => g.Shots >= MinShotsForHits).Take(8))
+		{
+			Hits.Add(new HitRow(
+				Display.Weapon(gun.Weapon),
+				gun.Shots.ToString("N0"),
+				Display.Percent(gun.Hits, gun.Shots),
+				Display.Percent(gun.Head, gun.Hits),
+				Display.Percent(gun.Body, gun.Hits),
+				Display.Percent(gun.Limbs, gun.Hits)));
+		}
+
+		HasHits = Hits.Count > 0;
+		var whose = players.Count == 1 ? "Your" : $"{players[0].Name}'s";
+		HitsNote = $"{whose} shots in live rounds with each gun, and where the ones that hit landed. Head, body, and arms and legs are shares of the hits. Guns with fewer than {MinShotsForHits} shots are left out.";
+	}
+
+	private const int MinShotsForHits = 30;
+
 	private static WeaponRow Row(string name, EncounterStats s)
 	{
 		var habit = Enum.GetValues<AimCategory>()
 			.Where(c => s.HabitCounts[(int)c] > 0)
 			.OrderByDescending(c => s.HabitCounts[(int)c])
-			.Select(c => $"{Display.Habit(c)} {Display.Percent(s.HabitCounts[(int)c], s.Encounters)}")
+			.Select(c => $"{Display.Habit(c)} {Display.Percent(s.HabitCounts[(int)c], s.Judged)}")
 			.FirstOrDefault() ?? "—";
 		return new WeaponRow(
 			name,

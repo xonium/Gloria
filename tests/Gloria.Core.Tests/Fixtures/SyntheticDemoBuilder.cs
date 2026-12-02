@@ -63,15 +63,22 @@ public sealed class SyntheticDemoBuilder
         return this;
     }
 
-    public SyntheticDemoBuilder Hurt(int tick, ulong victim, ulong? attacker, string weapon = "ak47", int damage = 27, int? healthAfter = null)
+    /// <param name="hitGroup">1 head, 2 chest, 3 stomach, 4 to 7 arms and legs.</param>
+    public SyntheticDemoBuilder Hurt(int tick, ulong victim, ulong? attacker, string weapon = "ak47", int damage = 27, int? healthAfter = null, int hitGroup = 2)
     {
-        _events.Add(new PlayerHurtEvent(tick, victim, attacker, weapon, damage, 2, healthAfter));
+        _events.Add(new PlayerHurtEvent(tick, victim, attacker, weapon, damage, hitGroup, healthAfter));
         return this;
     }
 
     public SyntheticDemoBuilder Death(int tick, ulong victim, ulong? attacker, string weapon = "ak47", bool headshot = false)
     {
         _events.Add(new PlayerDeathEvent(tick, victim, attacker, weapon, headshot));
+        return this;
+    }
+
+    public SyntheticDemoBuilder Blind(int tick, ulong victim, ulong? attacker, float seconds)
+    {
+        _events.Add(new PlayerBlindEvent(tick, victim, attacker, seconds));
         return this;
     }
 

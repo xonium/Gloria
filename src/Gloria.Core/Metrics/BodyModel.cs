@@ -38,6 +38,21 @@ public static class BodyModel
     public static Vector2 SignedError(in PlayerTickState observer, in PlayerTickState target) =>
         AimMath.SignedError(observer.Yaw, observer.Pitch, observer.EyePosition, Chest(target));
 
+    /// <summary>
+    /// How far above (positive) or below the target's head the observer's crosshair points, in world units at the
+    /// target's distance: the crosshair height a player is told to keep at head level. Only the pitch counts, so it
+    /// also says where the crosshair would land after a purely horizontal flick.
+    /// </summary>
+    public static float CrosshairHeight(in PlayerTickState observer, in PlayerTickState target)
+    {
+        var eye = observer.EyePosition;
+        var head = target.EyePosition;
+        var horizontal = MathF.Sqrt((head.X - eye.X) * (head.X - eye.X) + (head.Y - eye.Y) * (head.Y - eye.Y));
+        // Pitch is positive looking down. Kept off straight up and down, where the tangent runs away.
+        var pitch = float.DegreesToRadians(Math.Clamp(observer.Pitch, -80f, 80f));
+        return eye.Z - MathF.Tan(pitch) * horizontal - head.Z;
+    }
+
     public static float Distance(in PlayerTickState observer, in PlayerTickState target) =>
         Vector3.Distance(observer.EyePosition, Chest(target));
 

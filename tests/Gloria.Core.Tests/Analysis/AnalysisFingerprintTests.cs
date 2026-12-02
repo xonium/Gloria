@@ -21,13 +21,13 @@ namespace Gloria.Core.Tests.Analysis;
 public class AnalysisFingerprintTests
 {
     // Update both together, from the failure message, after bumping the version of what you changed.
-    private const string RecordedVersions = "s4-m6-f3-l1-k1-g1-r1-t1";
-    private const string RecordedFingerprint = "F7445FB3DEB51FB0";
+    private const string RecordedVersions = "s4-m7-f3-l1-k1-g1-r1-t1-h1";
+    private const string RecordedFingerprint = "4B8C8B71AACC84B4";
 
     [Fact]
     public void TheAnalysisOutput_ChangesOnlyTogetherWithAVersion()
     {
-        var versions = $"{new DemoAnalyzer().VersionKey}-k{PlayerMatchStats.Version}-g{RoundReplay.Version}-r{SprayAnalyzer.Version}-t{EncounterTraceBuilder.Version}";
+        var versions = $"{new DemoAnalyzer().VersionKey}-k{PlayerMatchStats.Version}-g{RoundReplay.Version}-r{SprayAnalyzer.Version}-t{EncounterTraceBuilder.Version}-h{HitGroupAnalyzer.Version}";
         var fingerprint = Fingerprint(Demos().Select(Describe));
 
         if (versions == RecordedVersions)
@@ -54,6 +54,8 @@ public class AnalysisFingerprintTests
         Assert.All(all.SelectMany(d => d.Encounters), e => Assert.NotNull(e.Trace));
         Assert.Contains(all.SelectMany(d => d.Encounters), e => e.Rules.Count > 0);
         Assert.Contains(all, d => d.Sprays.Count > 0);
+        Assert.All(all, d => Assert.NotEmpty(d.HitGroups));
+        Assert.Contains(all.SelectMany(d => d.Encounters), e => e.Analyzed.Metrics.BlindSeconds > 0);
         Assert.All(all, d => Assert.NotEmpty(d.Stats));
         Assert.All(all, d => Assert.NotEmpty(d.Replays));
     }
@@ -73,7 +75,8 @@ public class AnalysisFingerprintTests
             .AimPath(B, A, (200, 8), (230, 0))
             .Spotted(B, by: A, 200, 300)
             .Spotted(A, by: B, 205, 300)
-            .Fire(222, A, shotsFired: 1).Hurt(222, B, A, healthAfter: 73)
+            .Blind(190, A, B, 1.2f)
+            .Fire(222, A, shotsFired: 1).Hurt(222, B, A, healthAfter: 73, hitGroup: 1)
             .Fire(228, A, shotsFired: 2)
             .Fire(234, A, shotsFired: 3).Hurt(234, B, A, healthAfter: 46)
             .Fire(236, B, "weapon_m4a1_silencer").Hurt(236, A, B, "m4a1", healthAfter: 67)
@@ -98,6 +101,7 @@ public class AnalysisFingerprintTests
                 EncounterTraceBuilder.Build(demo, e.Encounter)))],
             (analysis.Segmentation.DroppedWithoutShots, analysis.Segmentation.DroppedDeathsWithoutShots, analysis.Segmentation.DroppedUnseen),
             analysis.Sprays,
+            analysis.HitGroups,
             [.. PlayerMatchStats.Compute(demo).OrderBy(s => s.Key)],
             [.. demo.Rounds.Select(r => RoundReplayBuilder.Build(demo, r))]);
     }
@@ -117,6 +121,7 @@ public class AnalysisFingerprintTests
         IReadOnlyList<EncounterDescription> Encounters,
         (int WithoutShots, int DeathsWithoutShots, int Unseen) Dropped,
         IReadOnlyList<SprayBulletStats> Sprays,
+        IReadOnlyList<HitGroupStats> HitGroups,
         IReadOnlyList<KeyValuePair<ulong, PlayerMatchStats>> Stats,
         IReadOnlyList<RoundReplay> Replays);
 

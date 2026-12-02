@@ -56,8 +56,12 @@ public sealed record MatchRow(
 /// <summary>A habit tag on an encounter.</summary>
 public sealed record TagItem(string Name, Color Background, Color Foreground, Color Dot)
 {
-	public static IReadOnlyList<TagItem> For(int flags)
+	/// <param name="flashed">The duel was fought blinded by a flashbang: its habits aren't the player's, so it gets one tag saying so.</param>
+	public static IReadOnlyList<TagItem> For(int flags, bool flashed = false)
 	{
+		if (flashed)
+			return [new TagItem("Flashed", Color.FromArgb("#1b2430"), Color.FromArgb("#b9d2f0"), Display.Accent)];
+
 		var habits = Display.Habits(flags);
 		return habits.Count == 0
 			? [new TagItem("Clean", Color.FromArgb("#15261a"), Color.FromArgb("#a8dca8"), Display.Good)]
@@ -89,6 +93,6 @@ public sealed record EncounterItem(
 		e.TimeToFirstShot is { } t ? $"{t:0.00} s" : "—",
 		$"{e.ErrorAtFirstShot:0.0}°",
 		$"{e.SpeedRatio:0.00}×",
-		TagItem.For(e.Flags),
+		TagItem.For(e.Flags, e.Flashed),
 		new Command(async () => await Shell.Current.GoToAsync($"encounter?id={e.Id}")));
 }

@@ -119,7 +119,8 @@ public static class SprayAnalyzer
         return (hit, false);
     }
 
-    private static bool InLiveRound(ParsedDemo demo, int tick)
+    /// <summary>Whether the tick is in a round or shortly after its end, not in warmup or between halves.</summary>
+    internal static bool InLiveRound(ParsedDemo demo, int tick)
     {
         foreach (var round in demo.Rounds)
         {

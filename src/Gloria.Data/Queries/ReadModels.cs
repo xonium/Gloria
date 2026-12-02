@@ -70,7 +70,8 @@ public sealed record EncounterRow(
     float ErrorAtFirstShot,
     float SpeedRatio,
     int Flags,
-    float HabitScore)
+    float HabitScore,
+    bool Flashed = false)
 {
     public bool Has(AimCategory category) => (Flags & (1 << (int)category)) != 0;
 }
@@ -125,6 +126,16 @@ public sealed record EncounterDetail(
 /// <param name="PreAimed">Encounters with none of the flick categories flagged.</param>
 /// <param name="MedianTimeToKill">Median seconds from the first shot to the kill, over kills on full-health opponents.</param>
 /// <param name="TimeToKillKills">Kills on full-health opponents, which <paramref name="MedianTimeToKill"/> is over.</param>
+/// <param name="Flashed">Encounters the player fought blinded by a flashbang (<see cref="Blindness"/>).</param>
+/// <param name="Judged">
+/// Encounters not fought flashed. The reaction time, the habits, <paramref name="Clean"/> and
+/// <paramref name="PreAimed"/> are over these only: aim while blind says nothing about the player.
+/// </param>
+/// <param name="HeadLevel">Encounters where the crosshair was at head level when the flick began.</param>
+/// <param name="HeadLevelKnown">Encounters with a measured crosshair height, which <paramref name="HeadLevel"/> is out of.</param>
+/// <param name="MedianPreAimHeight">Median crosshair height against the opponent's head, in world units; negative is below.</param>
+/// <param name="HeadshotKills">Kills by headshot.</param>
+/// <param name="HeadshotKnown">Kills where the headshot is recorded.</param>
 public sealed record EncounterStats(
     int Encounters,
     int Kills,
@@ -138,7 +149,24 @@ public sealed record EncounterStats(
     double? MedianPreAimError,
     int PreAimed,
     double? MedianTimeToKill,
-    int TimeToKillKills);
+    int TimeToKillKills,
+    int Flashed = 0,
+    int Judged = 0,
+    int HeadLevel = 0,
+    int HeadLevelKnown = 0,
+    double? MedianPreAimHeight = null,
+    int HeadshotKills = 0,
+    int HeadshotKnown = 0)
+{
+    /// <summary>The crosshair counts as at head level within this many world units of the head: about a head's height.</summary>
+    public const float HeadLevelUnits = 10;
+}
+
+/// <summary>One player's shots with one gun and where the hits landed, over some demos.</summary>
+public sealed record GunHits(string Weapon, int Shots, int Head, int Body, int Limbs)
+{
+    public int Hits => Head + Body + Limbs;
+}
 
 /// <summary>The player's numbers with one class of weapon (what they fired first with).</summary>
 public sealed record WeaponClassStats(WeaponClass Class, EncounterStats Stats);
@@ -153,7 +181,9 @@ public sealed record ProgressData(
     IReadOnlyList<WeaponClassStats> WeaponClasses,
     IReadOnlyList<int> DeathIds,
     int OlderVersionDemos,
-    IReadOnlyList<GunTimeToKill> Guns);
+    IReadOnlyList<GunTimeToKill> Guns,
+    IReadOnlyList<SituationStats> Situations,
+    IReadOnlyList<GunHits> Hits);
 
 /// <summary>Time to kill with one gun (the one fired first), over kills on full-health opponents.</summary>
 /// <param name="Weapon">Normalized weapon name, e.g. <c>ak47</c>.</param>
@@ -182,11 +212,12 @@ public sealed record DemoStats(
     double? MedianPreAimError,
     int PreAimed,
     double? MedianTimeToKill,
-    int TimeToKillKills)
+    int TimeToKillKills,
+    EncounterStats? All = null)
 {
-    /// <summary>The same counts as <see cref="EncounterStats"/>, for <see cref="Comparison.Metrics"/>.</summary>
-    public EncounterStats Stats => new(Encounters, Kills, Deaths, FirstShotHits, FirstShotKnown, MedianTimeToFirstShot,
-        MovingFirstShots, HabitCounts, Clean, MedianPreAimError, PreAimed, MedianTimeToKill, TimeToKillKills);
+    /// <summary>Everything counted over the demo's encounters, for <see cref="Comparison.Metrics"/>.</summary>
+    public EncounterStats Stats => All ?? new(Encounters, Kills, Deaths, FirstShotHits, FirstShotKnown, MedianTimeToFirstShot,
+        MovingFirstShots, HabitCounts, Clean, MedianPreAimError, PreAimed, MedianTimeToKill, TimeToKillKills, Judged: Encounters);
 }
 
 /// <param name="Recent">The latest demos, oldest first.</param>

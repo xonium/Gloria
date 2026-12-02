@@ -30,7 +30,7 @@
                 <Border Grid.Column="1" Style="{StaticResource Card}" VerticalOptions="Start">
                     <VerticalStackLayout Spacing="16">
                         <Label Text="Demo folders" Style="{StaticResource H2}" SemanticProperties.HeadingLevel="Level2" />
-                        <Label Text="No folders yet. Add one and new demos in it are imported at every startup." Style="{StaticResource Caption}" IsVisible="{Binding HasNoFolders}" />
+                        <Label Text="No folders yet. Add one and new demos in it are imported as they arrive." Style="{StaticResource Caption}" IsVisible="{Binding HasNoFolders}" />
                         <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Folders}">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="vm:FolderItem">
@@ -48,8 +48,16 @@
                             <Button Grid.Column="1" Text="Use the CS2 replays folder" Command="{Binding UseReplaysCommand}" Style="{StaticResource GhostButton}" />
                             <Button Grid.Column="2" Text="Rescan folders" Command="{Binding RescanCommand}" Style="{StaticResource GhostButton}" />
                         </Grid>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                <Label Text="Import new demos as they arrive" FontFamily="OpenSansSemibold" />
+                                <Label Style="{StaticResource Caption}" FontSize="13" Text="While Gloria runs, a demo that lands in one of these folders is imported once it has finished downloading." />
+                            </VerticalStackLayout>
+                            <Switch Grid.Column="1" IsToggled="{Binding AutoImport}" VerticalOptions="Center"
+                                    SemanticProperties.Description="Import new demos as they arrive" />
+                        </Grid>
                         <Border BackgroundColor="{StaticResource Sidebar}" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="12">
-                            <Label Style="{StaticResource Caption}" FontSize="13" Text="Gloria reads demos where they are and never moves them. Folders are rescanned at startup; files already imported are skipped." />
+                            <Label Style="{StaticResource Caption}" FontSize="13" Text="Gloria reads demos where they are and never moves them. Folders are also rescanned at startup; files already imported are skipped." />
                         </Border>
                     </VerticalStackLayout>
                 </Border>

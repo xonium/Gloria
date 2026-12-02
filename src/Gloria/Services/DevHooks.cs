@@ -26,7 +26,7 @@ public static class DevHooks
 				if (Directory.Exists(item))
 					await queue.EnqueueFolderAsync(item);
 				else
-					await queue.EnqueueAsync([item]);
+					await queue.EnqueueAsync([item], again: true);
 			}
 
 			while (queue.Remaining > 0)

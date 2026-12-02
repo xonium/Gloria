@@ -50,6 +50,8 @@ public sealed class ShellViewModel : ObservableObject
 	private int _selectedProfileIndex = -1;
 	private string _errorText = "";
 
+	private readonly DemoFolderWatcher _watcher;
+
 	public ShellViewModel(
 		ProfileState profiles,
 		ImportQueue queue,
@@ -57,8 +59,10 @@ public sealed class ShellViewModel : ObservableObject
 		AppSettings settings,
 		DemoImporter importer,
 		UserModelTraining training,
-		UpdateNotifier updates)
+		UpdateNotifier updates,
+		DemoFolderWatcher watcher)
 	{
+		_watcher = watcher;
 		Updates = updates;
 		CheckUpdatesCommand = new Command(async () => await Updates.CheckAsync());
 		RestartToUpdateCommand = new Command(async () => await RestartToUpdateAsync());
@@ -161,6 +165,8 @@ public sealed class ShellViewModel : ObservableObject
 		RefreshProfiles();
 		foreach (var folder in _settings.DemoFolders)
 			await _queue.EnqueueFolderAsync(folder);
+		// From here on, demos that land in those folders are imported as they arrive.
+		_watcher.Sync();
 
 		if (_profiles.Current is not null)
 			await Shell.Current.GoToAsync("//overview");

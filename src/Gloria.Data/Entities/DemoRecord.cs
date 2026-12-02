@@ -47,4 +47,6 @@ public sealed class DemoRecord
     public List<EncounterRecord> Encounters { get; set; } = [];
 
     public List<SprayBulletRecord> SprayBullets { get; set; } = [];
+
+    public List<HitGroupRecord> HitGroups { get; set; } = [];
 }

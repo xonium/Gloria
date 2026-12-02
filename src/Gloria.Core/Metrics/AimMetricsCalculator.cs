@@ -53,7 +53,7 @@ public sealed class AimMetricsCalculator(IWeaponData? weapons = null, AimMetrics
     private readonly IWeaponData _weapons = weapons ?? StaticWeaponData.Instance;
     private readonly AimMetricsOptions _options = options ?? new AimMetricsOptions();
 
-    public int Version => 6;
+    public int Version => 7;
 
     public EncounterMetrics? Calculate(ParsedDemo demo, Encounter encounter)
     {
@@ -96,9 +96,15 @@ public sealed class AimMetricsCalculator(IWeaponData? weapons = null, AimMetrics
         var approachStart = ApproachStartTick(timeline, player, first.Tick, rate);
         timeline.TryGet(player, approachStart, out var meAtApproach);
         var errorAtShot = BodyModel.AngularError(me, them);
-        var preAimError = approachStart < first.Tick && timeline.TryGet(opponent, approachStart, out var themAtApproach)
-            ? BodyModel.AngularError(meAtApproach, themAtApproach)
-            : errorAtShot;
+        PlayerTickState themAtApproach = default;
+        var flicked = approachStart < first.Tick && timeline.TryGet(opponent, approachStart, out themAtApproach);
+        var preAimError = flicked ? BodyModel.AngularError(meAtApproach, themAtApproach) : errorAtShot;
+        var preAimHeight = flicked ? BodyModel.CrosshairHeight(meAtApproach, themAtApproach) : BodyModel.CrosshairHeight(me, them);
+        var killed = encounter.Outcome == EncounterOutcome.Kill
+            && DemoIndex.For(demo).DeathOf(opponent, encounter.EndTick, encounter.EndTick) is { } death
+            && death.AttackerSteamId == player
+                ? death.Headshot
+                : (bool?)null;
         var (peakOvershoot, corrections) = Approach(timeline, encounter, approachStart, first.Tick, rate);
         var approach = peakOvershoot >= AimThresholds.OvershootDegrees ? AimApproach.Overshoot
             : corrections >= AimThresholds.UndershootCorrections ? AimApproach.Undershoot
@@ -130,7 +136,12 @@ public sealed class AimMetricsCalculator(IWeaponData? weapons = null, AimMetrics
             HealthBefore(timeline, player, encounter.StartTick),
             HealthBefore(timeline, opponent, encounter.StartTick),
             timeline.TryGet(opponent, first.Tick - 1, out var themBeforeShot) ? themBeforeShot.ActiveWeapon : them.ActiveWeapon,
-            OpponentFirstShotTick(demo, encounter));
+            OpponentFirstShotTick(demo, encounter),
+            Blindness.SecondsFrom(demo, player, encounter.StartTick, first.Tick),
+            preAimHeight,
+            meAtStart.HorizontalSpeed,
+            themAtStart.HorizontalSpeed,
+            killed);
     }
 
     /// <summary>

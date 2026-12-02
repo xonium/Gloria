@@ -17,12 +17,14 @@ public sealed class ImportViewModel : ObservableObject
 {
 	private readonly ImportQueue _queue;
 	private readonly AppSettings _settings;
+	private readonly DemoFolderWatcher _watcher;
 	private string _message = "";
 
-	public ImportViewModel(ImportQueue queue, AppSettings settings)
+	public ImportViewModel(ImportQueue queue, AppSettings settings, DemoFolderWatcher watcher)
 	{
 		_queue = queue;
 		_settings = settings;
+		_watcher = watcher;
 		ImportFilesCommand = new Command(async () => await ImportFilesAsync(await DemoSources.PickFilesAsync()));
 		AddFolderCommand = new Command(async () =>
 		{
@@ -91,6 +93,20 @@ public sealed class ImportViewModel : ObservableObject
 
 	public bool HasMessage => Message.Length > 0;
 
+	/// <summary>Whether demos that land in the folders are imported while the app runs.</summary>
+	public bool AutoImport
+	{
+		get => _watcher.Enabled;
+		set
+		{
+			if (_watcher.Enabled == value)
+				return;
+
+			_watcher.Enabled = value;
+			OnPropertyChanged();
+		}
+	}
+
 	public void Refresh()
 	{
 		Folders.Clear();
@@ -109,6 +125,7 @@ public sealed class ImportViewModel : ObservableObject
 	{
 		foreach (var folder in folders)
 			_settings.AddDemoFolder(folder);
+		_watcher.Sync();
 		Refresh();
 		await QueueNewAsync(
 			async () =>
@@ -116,7 +133,9 @@ public sealed class ImportViewModel : ObservableObject
 				foreach (var folder in folders)
 					await _queue.EnqueueFolderAsync(folder);
 			},
-			"No new demos in that folder. Demos that land there later are picked up at startup, or with Rescan folders.");
+			_watcher.Enabled
+				? "No new demos in that folder. Demos that land there later are imported as they arrive."
+				: "No new demos in that folder. Demos that land there later are picked up at startup, or with Rescan folders.");
 	}
 
 	/// <summary>Runs an enqueue and says so when it added nothing.</summary>
@@ -137,6 +156,7 @@ public sealed class ImportViewModel : ObservableObject
 	private void RemoveFolder(string folder)
 	{
 		_settings.RemoveDemoFolder(folder);
+		_watcher.Sync();
 		var item = Folders.FirstOrDefault(f => f.Path == folder);
 		if (item is not null)
 			Folders.Remove(item);

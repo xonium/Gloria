@@ -258,7 +258,23 @@ public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory
             weapons,
             facts.Where(f => f.Outcome == EncounterOutcome.Death).Select(f => f.Id).ToList(),
             data.Demos.Count(d => d.AnalysisVersionKey != currentAnalysisVersion),
-            Guns(current, data));
+            Guns(current, data),
+            Situations.Of(facts, f => f.Distance, f => f.PlayerSpeed, f => f.OpponentSpeed, g => Tally(g.ToList())),
+            await HitsAsync(db, steamId, current.Select(d => d.Id).ToList(), ct));
+    }
+
+    /// <summary>The player's shots and hits per gun over the demos, most shots first.</summary>
+    private static async Task<IReadOnlyList<GunHits>> HitsAsync(GloriaDbContext db, ulong steamId, IReadOnlyList<int> demoIds, CancellationToken ct)
+    {
+        var rows = await db.HitGroups.AsNoTracking()
+            .Where(h => h.SteamId == steamId && demoIds.Contains(h.DemoId))
+            .ToListAsync(ct);
+        return rows
+            .GroupBy(h => h.Weapon)
+            .Select(g => new GunHits(g.Key, g.Sum(h => h.Shots), g.Sum(h => h.Head), g.Sum(h => h.Body), g.Sum(h => h.Limbs)))
+            .OrderByDescending(g => g.Shots)
+            .ThenBy(g => g.Weapon, StringComparer.Ordinal)
+            .ToList();
     }
 
     /// <summary>Time to kill per gun fired first, with each kill's seconds per demo in the order of <paramref name="demos"/>.</summary>
@@ -349,17 +365,20 @@ public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory
         var s = Tally(data.FactsOf(d.Id));
         return new DemoStats(d.Id, d.MapName, d.PlayedAt, s.Encounters, s.Kills, s.Deaths, s.FirstShotHits, s.FirstShotKnown,
             s.MedianTimeToFirstShot, s.MovingFirstShots, s.HabitCounts, s.Clean, s.MedianPreAimError, s.PreAimed,
-            s.MedianTimeToKill, s.TimeToKillKills);
+            s.MedianTimeToKill, s.TimeToKillKills, s);
     }
 
     private static EncounterStats Tally(IReadOnlyList<Facts> facts)
     {
-        var times = facts.Where(f => f.TimeToFirstShot is not null).Select(f => f.TimeToFirstShot!.Value).Order().ToList();
-        var preAim = facts.Where(f => f.PreAimError is not null).Select(f => f.PreAimError!.Value).Order().ToList();
+        // A duel fought blinded by a flashbang says nothing about the player's reactions or habits.
+        var judged = facts.Where(f => !Blindness.IsFlashed(f.BlindSeconds)).ToList();
+        var times = judged.Where(f => f.TimeToFirstShot is not null).Select(f => f.TimeToFirstShot!.Value).Order().ToList();
+        var preAim = judged.Where(f => f.PreAimError is not null).Select(f => f.PreAimError!.Value).Order().ToList();
+        var heights = judged.Where(f => f.PreAimHeight is not null).Select(f => f.PreAimHeight!.Value).Order().ToList();
         var kills = facts.Where(f => f.CountedTimeToKill is not null).Select(f => f.CountedTimeToKill!.Value).Order().ToList();
         var flicks = RuleBasedAimLabeler.Flicks.Aggregate(0, (mask, c) => mask | 1 << (int)c);
         var habits = new int[Enum.GetValues<AimCategory>().Length];
-        foreach (var f in facts)
+        foreach (var f in judged)
         {
             foreach (var c in Enum.GetValues<AimCategory>())
             {
@@ -377,11 +396,18 @@ public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory
             times.Count == 0 ? null : times[times.Count / 2],
             facts.Count(f => f.SpeedRatio > 1f),
             habits,
-            facts.Count(f => f.Flags == 0),
+            judged.Count(f => f.Flags == 0),
             preAim.Count == 0 ? null : preAim[preAim.Count / 2],
-            facts.Count(f => (f.Flags & flicks) == 0),
+            judged.Count(f => (f.Flags & flicks) == 0),
             kills.Count == 0 ? null : kills[kills.Count / 2],
-            kills.Count);
+            kills.Count,
+            facts.Count - judged.Count,
+            judged.Count,
+            heights.Count(h => Math.Abs(h) <= EncounterStats.HeadLevelUnits),
+            heights.Count,
+            heights.Count == 0 ? null : heights[heights.Count / 2],
+            facts.Count(f => f.Headshot == true),
+            facts.Count(f => f.Headshot is not null));
     }
 
     /// <param name="names">False skips every player's name in those demos, for queries that show no opponents.</param>
@@ -439,7 +465,13 @@ public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory
                 e.LargeFlickProbability,
                 e.PreAimErrorDegrees,
                 e.TimeToKill,
-                e.OpponentHealthAtStart))
+                e.OpponentHealthAtStart,
+                e.BlindSeconds,
+                e.PreAimHeight,
+                e.PlayerSpeedAtStart,
+                e.OpponentSpeedAtStart,
+                e.Headshot,
+                e.DistanceAtFirstShot))
             .ToListAsync(ct);
 
         var named = names
@@ -526,7 +558,8 @@ public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory
             f.ErrorAtFirstShot,
             f.SpeedRatio,
             f.Flags,
-            score);
+            score,
+            Blindness.IsFlashed(f.BlindSeconds));
     }
 
     /// <summary>Parses <c>DemoPlayerRecord.DamageByRound</c>; null when it wasn't recorded or doesn't parse.</summary>
@@ -599,7 +632,13 @@ public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory
         float PLargeFlick,
         float? PreAimError,
         double? TimeToKill,
-        int OpponentHealthAtStart)
+        int OpponentHealthAtStart,
+        float BlindSeconds,
+        float? PreAimHeight,
+        float? PlayerSpeed,
+        float? OpponentSpeed,
+        bool? Headshot,
+        float Distance)
     {
         /// <summary>The time to kill when it counts: a kill on an opponent at full health.</summary>
         public double? CountedTimeToKill => TimeToKill is { } t && Core.Encounters.TimeToKill.Counts(OpponentHealthAtStart) ? t : null;
@@ -629,7 +668,13 @@ public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory
             e.LargeFlickProbability,
             e.PreAimErrorDegrees,
             e.TimeToKill,
-            e.OpponentHealthAtStart);
+            e.OpponentHealthAtStart,
+            e.BlindSeconds,
+            e.PreAimHeight,
+            e.PlayerSpeedAtStart,
+            e.OpponentSpeedAtStart,
+            e.Headshot,
+            e.DistanceAtFirstShot);
     }
 
     private sealed record PlayerData(

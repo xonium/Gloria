@@ -74,6 +74,29 @@ public sealed class EncounterRecord
 
     public float DistanceAtFirstShot { get; set; }
 
+    /// <summary>
+    /// Seconds a flashbang kept the player blind from first contact on (<see cref="Blindness"/>). A flashed duel is
+    /// left out of the reaction times and the habit shares.
+    /// </summary>
+    public float BlindSeconds { get; set; }
+
+    /// <summary>
+    /// How far above (positive) or below the opponent's head the crosshair pointed when the flick to the first shot
+    /// began, in world units. Null for encounters analyzed before it was measured.
+    /// </summary>
+    public float? PreAimHeight { get; set; }
+
+    /// <summary>The player's speed at first contact. Null for encounters analyzed before it was measured.</summary>
+    public float? PlayerSpeedAtStart { get; set; }
+
+    /// <summary>The opponent's speed at first contact. Null for encounters analyzed before it was measured.</summary>
+    public float? OpponentSpeedAtStart { get; set; }
+
+    /// <summary>On a kill, whether it was a headshot. Null otherwise, and for encounters analyzed before it was recorded.</summary>
+    public bool? Headshot { get; set; }
+
+    public bool Flashed => Blindness.IsFlashed(BlindSeconds);
+
     public int PlayerHealthAtStart { get; set; }
 
     public int OpponentHealthAtStart { get; set; }

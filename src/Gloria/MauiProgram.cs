@@ -1,4 +1,4 @@
-﻿using Gloria.Core.Analysis;
+using Gloria.Core.Analysis;
 using Gloria.Core.Classification;
 using Gloria.Core.Ingestion;
 using Gloria.Core.Weapons;
@@ -77,6 +77,7 @@ public static class MauiProgram
 			services.GetRequiredService<IDbContextFactory<GloriaDbContext>>(),
 			services.GetRequiredService<DemoImporter>().AnalysisVersionKey));
 		builder.Services.AddSingleton<ImportQueue>();
+		builder.Services.AddSingleton<DemoFolderWatcher>();
 		builder.Services.AddSingleton<ProfileState>();
 		builder.Services.AddSingleton<GameArt>();
 		builder.Services.AddSingleton<Cs2Launcher>();

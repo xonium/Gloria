@@ -31,6 +31,27 @@
                 </VerticalStackLayout>
             </Border>
         </DataTemplate>
+
+        <!-- A row of the by-weapon and by-situation tables. -->
+        <DataTemplate x:Key="StatRow" x:DataType="vm:WeaponRow">
+            <VerticalStackLayout>
+                <BoxView Style="{StaticResource Divider}" IsVisible="{Binding HasDivider}" />
+                <Label Text="{Binding Name}" FontFamily="OpenSansSemibold" Padding="8,12,8,0" IsVisible="{Binding IsHeader}" />
+                <Grid ColumnDefinitions="*,100,130,100,130,110,190" ColumnSpacing="8" Padding="{Binding RowPadding}" IsVisible="{Binding IsDataRow}">
+                    <Label Text="{Binding Name}" FontFamily="OpenSansSemibold" IsVisible="{Binding IsClassRow}" />
+                    <HorizontalStackLayout Spacing="8" Padding="14,0,0,0" IsVisible="{Binding HasPlayer}">
+                        <Ellipse Fill="{Binding PlayerDot}" WidthRequest="8" HeightRequest="8" VerticalOptions="Center" />
+                        <Label Text="{Binding Player}" TextColor="#d6d7da" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <Label Grid.Column="1" Text="{Binding Encounters}" HorizontalTextAlignment="End" />
+                    <Label Grid.Column="2" Text="{Binding Duels}" HorizontalTextAlignment="End" />
+                    <Label Grid.Column="3" Text="{Binding FirstShot}" HorizontalTextAlignment="End" />
+                    <Label Grid.Column="4" Text="{Binding MedianFirstShot}" HorizontalTextAlignment="End" />
+                    <Label Grid.Column="5" Text="{Binding Moving}" HorizontalTextAlignment="End" />
+                    <Label Grid.Column="6" Text="{Binding Habit}" TextColor="#d6d7da" />
+                </Grid>
+            </VerticalStackLayout>
+        </DataTemplate>
     </ContentPage.Resources>
 
     <ScrollView>
@@ -92,24 +113,51 @@
                         <Label Grid.Column="5" Text="Moving" Style="{StaticResource Overline}" HorizontalTextAlignment="End" />
                         <Label Grid.Column="6" Text="Main habit" Style="{StaticResource Overline}" />
                     </Grid>
-                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Weapons}">
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Weapons}" BindableLayout.ItemTemplate="{StaticResource StatRow}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource Card}" IsVisible="{Binding HasSituations}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="By situation" Style="{StaticResource H2}" SemanticProperties.HeadingLevel="Level2" />
+                    <Label Text="{Binding SituationsNote}" Style="{StaticResource Caption}" FontSize="13" />
+                    <Grid ColumnDefinitions="*,100,130,100,130,110,190" ColumnSpacing="8" Padding="8,6">
+                        <Label Text="Situation" Style="{StaticResource Overline}" />
+                        <Label Grid.Column="1" Text="Encounters" Style="{StaticResource Overline}" HorizontalTextAlignment="End" />
+                        <Label Grid.Column="2" Text="Duels won" Style="{StaticResource Overline}" HorizontalTextAlignment="End" />
+                        <Label Grid.Column="3" Text="First shot" Style="{StaticResource Overline}" HorizontalTextAlignment="End" />
+                        <Label Grid.Column="4" Text="Median first shot" Style="{StaticResource Overline}" HorizontalTextAlignment="End" />
+                        <Label Grid.Column="5" Text="Moving" Style="{StaticResource Overline}" HorizontalTextAlignment="End" />
+                        <Label Grid.Column="6" Text="Main habit" Style="{StaticResource Overline}" />
+                    </Grid>
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Situations}" BindableLayout.ItemTemplate="{StaticResource StatRow}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource Card}" IsVisible="{Binding HasHits}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Where your bullets land" Style="{StaticResource H2}" SemanticProperties.HeadingLevel="Level2" />
+                    <Label Text="{Binding HitsNote}" Style="{StaticResource Caption}" FontSize="13" />
+                    <Grid ColumnDefinitions="*,110,110,110,110,110" ColumnSpacing="8" Padding="8,6">
+                        <Label Text="Gun" Style="{StaticResource Overline}" />
+                        <Label Grid.Column="1" Text="Shots" Style="{StaticResource Overline}" HorizontalTextAlignment="End" />
+                        <Label Grid.Column="2" Text="Hit" Style="{StaticResource Overline}" HorizontalTextAlignment="End" />
+                        <Label Grid.Column="3" Text="Head" Style="{StaticResource Overline}" HorizontalTextAlignment="End" />
+                        <Label Grid.Column="4" Text="Body" Style="{StaticResource Overline}" HorizontalTextAlignment="End" />
+                        <Label Grid.Column="5" Text="Arms and legs" Style="{StaticResource Overline}" HorizontalTextAlignment="End" />
+                    </Grid>
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Hits}">
                         <BindableLayout.ItemTemplate>
-                            <DataTemplate x:DataType="vm:WeaponRow">
+                            <DataTemplate x:DataType="vm:HitRow">
                                 <VerticalStackLayout>
-                                    <BoxView Style="{StaticResource Divider}" IsVisible="{Binding HasDivider}" />
-                                    <Label Text="{Binding Name}" FontFamily="OpenSansSemibold" Padding="8,12,8,0" IsVisible="{Binding IsHeader}" />
-                                    <Grid ColumnDefinitions="*,100,130,100,130,110,190" ColumnSpacing="8" Padding="{Binding RowPadding}" IsVisible="{Binding IsDataRow}">
-                                        <Label Text="{Binding Name}" FontFamily="OpenSansSemibold" IsVisible="{Binding IsClassRow}" />
-                                        <HorizontalStackLayout Spacing="8" Padding="14,0,0,0" IsVisible="{Binding HasPlayer}">
-                                            <Ellipse Fill="{Binding PlayerDot}" WidthRequest="8" HeightRequest="8" VerticalOptions="Center" />
-                                            <Label Text="{Binding Player}" TextColor="#d6d7da" VerticalOptions="Center" />
-                                        </HorizontalStackLayout>
-                                        <Label Grid.Column="1" Text="{Binding Encounters}" HorizontalTextAlignment="End" />
-                                        <Label Grid.Column="2" Text="{Binding Duels}" HorizontalTextAlignment="End" />
-                                        <Label Grid.Column="3" Text="{Binding FirstShot}" HorizontalTextAlignment="End" />
-                                        <Label Grid.Column="4" Text="{Binding MedianFirstShot}" HorizontalTextAlignment="End" />
-                                        <Label Grid.Column="5" Text="{Binding Moving}" HorizontalTextAlignment="End" />
-                                        <Label Grid.Column="6" Text="{Binding Habit}" TextColor="#d6d7da" />
+                                    <BoxView Style="{StaticResource Divider}" />
+                                    <Grid ColumnDefinitions="*,110,110,110,110,110" ColumnSpacing="8" Padding="8,12">
+                                        <Label Text="{Binding Gun}" FontFamily="OpenSansSemibold" />
+                                        <Label Grid.Column="1" Text="{Binding Shots}" HorizontalTextAlignment="End" />
+                                        <Label Grid.Column="2" Text="{Binding Hit}" HorizontalTextAlignment="End" />
+                                        <Label Grid.Column="3" Text="{Binding Head}" HorizontalTextAlignment="End" />
+                                        <Label Grid.Column="4" Text="{Binding Body}" HorizontalTextAlignment="End" />
+                                        <Label Grid.Column="5" Text="{Binding Limbs}" HorizontalTextAlignment="End" />
                                     </Grid>
                                 </VerticalStackLayout>
                             </DataTemplate>

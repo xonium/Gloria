@@ -282,7 +282,7 @@ public sealed class ComparisonTests : IDisposable
     };
 
     private static EncounterStats Stats(int kills, int deaths, int firstShotHits, int known, double? time, int moving, int encounters, double? ttk = null) =>
-        new(encounters, kills, deaths, firstShotHits, known, time, moving, new int[Enum.GetValues<AimCategory>().Length], encounters, null, encounters, ttk, ttk is null ? 0 : kills);
+        new(encounters, kills, deaths, firstShotHits, known, time, moving, new int[Enum.GetValues<AimCategory>().Length], encounters, null, encounters, ttk, ttk is null ? 0 : kills, Judged: encounters);
 
     private sealed class TestDbContextFactory(SqliteConnection connection) : IDbContextFactory<GloriaDbContext>
     {

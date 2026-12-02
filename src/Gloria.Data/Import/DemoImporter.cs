@@ -47,14 +47,14 @@ public sealed class DemoImporter(
 
     /// <summary>
     /// Parser and analysis versions of what this importer stores; demos stored under another key are older. The
-    /// scoreboard numbers (-k), round replays (-g), sprays (-r) and encounter traces (-t) come after the analysis
+    /// scoreboard numbers (-k), round replays (-g), sprays (-r), encounter traces (-t) and hit groups (-h) come after the analysis
     /// key: only stored demos depend on them, not the trainer's cached features.
     /// </summary>
     public string AnalysisVersionKey => StoredVersionKey(_analyzer.VersionKeyFor(parser));
 
     /// <summary><paramref name="analysisKey"/> with the versions of everything else an import stores.</summary>
     public static string StoredVersionKey(string analysisKey) =>
-        $"{analysisKey}-k{PlayerMatchStats.Version}-g{RoundReplay.Version}-r{SprayAnalyzer.Version}-t{EncounterTraceBuilder.Version}";
+        $"{analysisKey}-k{PlayerMatchStats.Version}-g{RoundReplay.Version}-r{SprayAnalyzer.Version}-t{EncounterTraceBuilder.Version}-h{HitGroupAnalyzer.Version}";
 
     public async Task<ImportResult> ImportAsync(string path, IProgress<ImportProgress>? progress = null, CancellationToken cancellationToken = default)
     {
@@ -224,6 +224,19 @@ public sealed class DemoImporter(
             });
         }
 
+        foreach (var hits in analysis.HitGroups)
+        {
+            record.HitGroups.Add(new HitGroupRecord
+            {
+                SteamId = hits.SteamId,
+                Weapon = hits.Weapon,
+                Shots = hits.Shots,
+                Head = hits.Head,
+                Body = hits.Body,
+                Limbs = hits.Limbs,
+            });
+        }
+
         for (var i = 0; i < analysis.Encounters.Count; i++)
         {
             var (encounter, m, _, labels) = analysis.Encounters[i];
@@ -256,6 +269,11 @@ public sealed class DemoImporter(
                 ApproachStartTick = m.ApproachStartTick,
                 PreAimErrorDegrees = m.PreAimErrorDegrees,
                 DistanceAtFirstShot = m.DistanceAtFirstShot,
+                BlindSeconds = m.BlindSeconds,
+                PreAimHeight = m.PreAimHeight,
+                PlayerSpeedAtStart = m.PlayerSpeedAtStart,
+                OpponentSpeedAtStart = m.OpponentSpeedAtStart,
+                Headshot = m.Headshot,
                 PlayerHealthAtStart = m.PlayerHealthAtStart,
                 OpponentHealthAtStart = m.OpponentHealthAtStart,
                 FiredFirst = m.FiredFirst,

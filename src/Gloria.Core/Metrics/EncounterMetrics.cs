@@ -31,6 +31,14 @@ public enum AimApproach
 /// <param name="OpponentHealthAtStart">The opponent's HP just before the encounter start.</param>
 /// <param name="OpponentWeapon">The opponent's active weapon on the tick before the player's first shot.</param>
 /// <param name="OpponentFirstShotTick">The opponent's first shot at the player around this encounter, if any.</param>
+/// <param name="BlindSeconds">How long a flashbang kept the player blind from first contact on (<see cref="Blindness"/>).</param>
+/// <param name="PreAimHeight">
+/// How far above (positive) or below the opponent's head the crosshair pointed at <paramref name="ApproachStartTick"/>,
+/// in world units at the opponent's distance. A standing player's eyes are 64 units up, the chest about 12 below them.
+/// </param>
+/// <param name="PlayerSpeedAtStart">The player's horizontal speed at first contact.</param>
+/// <param name="OpponentSpeedAtStart">The opponent's horizontal speed at first contact.</param>
+/// <param name="Headshot">On a kill, whether it was a headshot; null otherwise.</param>
 public sealed record EncounterMetrics(
     Encounter Encounter,
     AimApproach Approach,
@@ -56,7 +64,12 @@ public sealed record EncounterMetrics(
     int PlayerHealthAtStart,
     int OpponentHealthAtStart,
     string OpponentWeapon,
-    int? OpponentFirstShotTick)
+    int? OpponentFirstShotTick,
+    float BlindSeconds = 0,
+    float PreAimHeight = 0,
+    float PlayerSpeedAtStart = 0,
+    float OpponentSpeedAtStart = 0,
+    bool? Headshot = null)
 {
     /// <summary>The player shot no later than the opponent did, or the opponent never shot at them.</summary>
     public bool FiredFirst => OpponentFirstShotTick is not { } opponent || FirstShotTick <= opponent;

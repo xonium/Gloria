@@ -168,6 +168,9 @@ namespace Gloria.Data.Migrations
                     b.Property<int>("ApproachStartTick")
                         .HasColumnType("INTEGER");
 
+                    b.Property<float>("BlindSeconds")
+                        .HasColumnType("REAL");
+
                     b.Property<string>("ClassifierSource")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -206,6 +209,9 @@ namespace Gloria.Data.Migrations
                     b.Property<float>("HastyProbability")
                         .HasColumnType("REAL");
 
+                    b.Property<bool?>("Headshot")
+                        .HasColumnType("INTEGER");
+
                     b.Property<float>("LargeFlickProbability")
                         .HasColumnType("REAL");
 
@@ -217,6 +223,9 @@ namespace Gloria.Data.Migrations
 
                     b.Property<int>("OpponentHealthAtStart")
                         .HasColumnType("INTEGER");
+
+                    b.Property<float?>("OpponentSpeedAtStart")
+                        .HasColumnType("REAL");
 
                     b.Property<ulong>("OpponentSteamId")
                         .HasColumnType("INTEGER");
@@ -237,10 +246,16 @@ namespace Gloria.Data.Migrations
                     b.Property<int>("PlayerHealthAtStart")
                         .HasColumnType("INTEGER");
 
+                    b.Property<float?>("PlayerSpeedAtStart")
+                        .HasColumnType("REAL");
+
                     b.Property<ulong>("PlayerSteamId")
                         .HasColumnType("INTEGER");
 
                     b.Property<float?>("PreAimErrorDegrees")
+                        .HasColumnType("REAL");
+
+                    b.Property<float?>("PreAimHeight")
                         .HasColumnType("REAL");
 
                     b.Property<int?>("PrimaryCategory")
@@ -295,6 +310,37 @@ namespace Gloria.Data.Migrations
                     b.HasIndex("PlayerSteamId", "DemoId");
 
                     b.ToTable("Encounters");
+                });
+
+            modelBuilder.Entity("Gloria.Data.Entities.HitGroupRecord", b =>
+                {
+                    b.Property<int>("DemoId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<ulong>("SteamId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Weapon")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Body")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Head")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Limbs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Shots")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("DemoId", "SteamId", "Weapon");
+
+                    b.HasIndex("SteamId", "DemoId");
+
+                    b.ToTable("HitGroups");
                 });
 
             modelBuilder.Entity("Gloria.Data.Entities.PlayedAtOverrideRecord", b =>
@@ -444,6 +490,17 @@ namespace Gloria.Data.Migrations
                     b.Navigation("Demo");
                 });
 
+            modelBuilder.Entity("Gloria.Data.Entities.HitGroupRecord", b =>
+                {
+                    b.HasOne("Gloria.Data.Entities.DemoRecord", "Demo")
+                        .WithMany("HitGroups")
+                        .HasForeignKey("DemoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Demo");
+                });
+
             modelBuilder.Entity("Gloria.Data.Entities.RoundRecord", b =>
                 {
                     b.HasOne("Gloria.Data.Entities.DemoRecord", "Demo")
@@ -480,6 +537,8 @@ namespace Gloria.Data.Migrations
             modelBuilder.Entity("Gloria.Data.Entities.DemoRecord", b =>
                 {
                     b.Navigation("Encounters");
+
+                    b.Navigation("HitGroups");
 
                     b.Navigation("Players");
 

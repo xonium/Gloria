@@ -634,6 +634,12 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 	private void BuildVerdicts(EncounterRecord e)
 	{
 		Verdicts.Clear();
+		if (e.Flashed)
+		{
+			Verdicts.Add(new VerdictItem("Flashed", "Flashed", true,
+				$"A flashbang kept you blind for {e.BlindSeconds:0.0} s from first contact. What follows is measured as usual, but this duel is left out of your reaction times and habit shares."));
+		}
+
 		var approach = e.Approach switch
 		{
 			AimApproach.Overshoot => $"You flicked {e.FlickDistanceDegrees:0.0}° and went {e.PeakOvershootDegrees:0.0}° past the body, then needed {Corrections(e.CorrectionCount)} to come back.",
@@ -655,6 +661,17 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 				? $"Your crosshair was already resting {preAimError:0.0}° off the body when you fired, without a flick."
 				: $"Your crosshair was {preAimError:0.0}° off the body when your flick started, {flickSeconds:0.00} s before the first shot.";
 		Verdicts.Add(new VerdictItem("Pre-aim", flick is { } f ? Display.Habit(f) : "Pre-aimed", flick is not null, preAim));
+
+		if (e.PreAimHeight is { } height)
+		{
+			var level = Math.Abs(height) <= EncounterStats.HeadLevelUnits;
+			var where = level ? "at head level"
+				: height > 0 ? $"{height:0} units above their head"
+				: $"{-height:0} units below their head, {BodyPartBelowHead(-height)}";
+			var when = e.ApproachStartTick >= e.FirstShotTick ? "When you fired" : "When your flick started";
+			Verdicts.Add(new VerdictItem("Crosshair height", level ? "Head level" : height > 0 ? "Too high" : "Too low", !level,
+				$"{when}, your crosshair pointed {where}. A standing player's eyes are 64 units up, so a crosshair kept at head level only needs a sideways flick."));
+		}
 
 		Verdicts.Add(new VerdictItem("Overshoot or undershoot", approachVerdict, e.Has(AimCategory.Overshoot) || e.Has(AimCategory.Undershoot), approach));
 
@@ -678,6 +695,15 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 				: $"You fired {ttfs} after first sighting.{onTarget}";
 		Verdicts.Add(new VerdictItem("Haste or slow reaction", hasty ? "Hasty" : slow ? "Slow reaction" : "On time", hasty || slow, timing + " Sighting is from the spotted flag, so allow ±0.5 s."));
 	}
+
+	/// <summary>What a crosshair that many units under a standing player's eyes points at.</summary>
+	private static string BodyPartBelowHead(float units) => units switch
+	{
+		< 22 => "at their chest",
+		< 36 => "at their stomach",
+		< 64 => "at their legs",
+		_ => "at the ground in front of them",
+	};
 
 	private void BuildScores(EncounterRecord e)
 	{
