@@ -23,6 +23,9 @@ public sealed class ReplayDrawable : IDrawable
 	private const float CrouchedFeet = -34;
 
 	private static readonly Color CrosshairColor = Color.FromArgb("#e3eefc");
+	private static readonly Color BodyFill = Color.FromArgb("#2b2e34");
+	private static readonly Color BodyStroke = Color.FromArgb("#6b7079");
+	private static readonly Color GridColor = Color.FromArgb("#1f2227");
 
 	public EncounterTrace? Trace { get; set; }
 
@@ -38,7 +41,7 @@ public sealed class ReplayDrawable : IDrawable
 
 	public void Draw(ICanvas canvas, RectF rect)
 	{
-		canvas.FillColor = Color.FromArgb("#111316");
+		canvas.FillColor = MapPainter.Background;
 		canvas.FillRoundedRectangle(rect, 8);
 		if (Trace is not { Count: > 0 } trace)
 			return;
@@ -115,8 +118,8 @@ public sealed class ReplayDrawable : IDrawable
 
 	private static void DrawBody(ICanvas canvas, Func<float, float, PointF> P, Func<float, float> Deg)
 	{
-		canvas.FillColor = Color.FromArgb("#2b2e34");
-		canvas.StrokeColor = Color.FromArgb("#6b7079");
+		canvas.FillColor = BodyFill;
+		canvas.StrokeColor = BodyStroke;
 		canvas.StrokeSize = 1.5f;
 		var topLeft = P(Deg(-TorsoHalfWidth), Deg(Shoulders));
 		var hipRight = P(Deg(TorsoHalfWidth), Deg(Hips));
@@ -176,7 +179,7 @@ public sealed class ReplayDrawable : IDrawable
 			diamond.LineTo(p.X, p.Y + 8);
 			diamond.LineTo(p.X - 8, p.Y);
 			diamond.Close();
-			canvas.FillColor = shot.Hit ? Display.Bullet : Color.FromArgb("#111316");
+			canvas.FillColor = shot.Hit ? Display.Bullet : MapPainter.Background;
 			canvas.FillPath(diamond);
 			canvas.StrokeColor = Display.Bullet;
 			canvas.DrawPath(diamond);
@@ -205,7 +208,7 @@ public sealed class ReplayDrawable : IDrawable
 		canvas.FontSize = 11;
 		for (var x = MathF.Ceiling(left / step) * step; x <= right; x += step)
 		{
-			canvas.StrokeColor = Math.Abs(x) < 1e-4 ? Display.Line : Color.FromArgb("#1f2227");
+			canvas.StrokeColor = Math.Abs(x) < 1e-4 ? Display.Line : GridColor;
 			canvas.DrawLine(P(x, top), P(x, bottom));
 			var label = P(x, bottom);
 			canvas.DrawString($"{x:0.#}°", label.X - 30, label.Y - 18, 60, 14, HorizontalAlignment.Center, VerticalAlignment.Center);
@@ -213,7 +216,7 @@ public sealed class ReplayDrawable : IDrawable
 
 		for (var y = MathF.Ceiling(bottom / step) * step; y <= top; y += step)
 		{
-			canvas.StrokeColor = Math.Abs(y) < 1e-4 ? Display.Line : Color.FromArgb("#1f2227");
+			canvas.StrokeColor = Math.Abs(y) < 1e-4 ? Display.Line : GridColor;
 			canvas.DrawLine(P(left, y), P(right, y));
 		}
 	}

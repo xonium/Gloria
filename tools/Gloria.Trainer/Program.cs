@@ -20,6 +20,7 @@ if (options is null)
           all       extract, train, report
           reference Analyze one player in the demos of --demos into a reference the app bundles, in
                     src/Gloria/Resources/Raw/references/ (e.g. --demos _demos/donk --player donk666)
+          bench     Time each stage of importing the first demo (parse, analysis, replays, traces)
 
         Options:
           --demos <dir>         Demo folder (default: _demos)
@@ -53,6 +54,9 @@ try
                 break;
             case "reference":
                 await ReferenceCommand.RunAsync(options);
+                break;
+            case "bench":
+                await BenchCommand.RunAsync(options);
                 break;
         }
     }

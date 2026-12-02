@@ -65,10 +65,10 @@ public sealed class CompareViewModel : ObservableObject
 		_period = ChoiceOption.LoadPeriod(settings, PeriodKey, fallback: 20);
 		_weapon = int.TryParse(settings.Get(WeaponKey), out var weapon) ? weapon : null;
 		Periods = ChoiceOption.Periods([10, 20, 50, null], _period, SelectPeriod);
-		_profiles.CurrentChanged += async (_, _) => await RefreshAsync();
-		_profiles.Profiles.CollectionChanged += async (_, _) => await RefreshAsync();
-		_references.Changed += (_, _) => MainThread.BeginInvokeOnMainThread(async () => await RefreshAsync());
-		queue.DemoImported += async (_, _) => await RefreshAsync();
+		_profiles.CurrentChanged += (_, _) => Page.Request();
+		_profiles.Profiles.CollectionChanged += (_, _) => Page.Request();
+		_references.Changed += (_, _) => MainThread.BeginInvokeOnMainThread(Page.Request);
+		queue.DemoImported += (_, _) => Page.Request();
 	}
 
 	public IReadOnlyList<ChoiceOption> Periods { get; }
@@ -147,6 +147,9 @@ public sealed class CompareViewModel : ObservableObject
 	public string CausesNote { get => _causesNote; private set => Set(ref _causesNote, value); }
 
 	public bool HasCauses { get => _hasCauses; private set => Set(ref _hasCauses, value); }
+
+	/// <summary>Refreshes on imports and profile changes only while the page shows; it refreshes when it appears anyway.</summary>
+	public VisibleRefresh Page => field ??= new(RefreshAsync);
 
 	public async Task RefreshAsync()
 	{

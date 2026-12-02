@@ -44,8 +44,8 @@ public sealed class OverviewViewModel : ObservableObject
 		_period = ChoiceOption.LoadPeriod(settings, PeriodKey, DefaultPeriod);
 		Periods = ChoiceOption.Periods([10, 20, 50, null], _period, SelectPeriod);
 		ReanalyzeCommand = new Command(async () => await ReanalyzeAsync());
-		_queue.DemoImported += async (_, _) => await RefreshAsync();
-		_profiles.CurrentChanged += async (_, _) => await RefreshAsync();
+		_queue.DemoImported += (_, _) => Page.Request();
+		_profiles.CurrentChanged += (_, _) => Page.Request();
 	}
 
 	public IReadOnlyList<ChoiceOption> Periods { get; }
@@ -86,6 +86,9 @@ public sealed class OverviewViewModel : ObservableObject
 	public bool IsEmpty { get => _isEmpty; private set => Set(ref _isEmpty, value); }
 
 	public string EmptyText => $"No encounters for {_profiles.Current?.Name ?? "this player"} yet. They appear as demos with this player are imported.";
+
+	/// <summary>Refreshes on imports and profile changes only while the page shows; it refreshes when it appears anyway.</summary>
+	public VisibleRefresh Page => field ??= new(RefreshAsync);
 
 	public async Task RefreshAsync()
 	{

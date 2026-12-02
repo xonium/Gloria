@@ -16,6 +16,12 @@ public partial class MatchesPage : ContentPage
 	protected override async void OnAppearing()
 	{
 		base.OnAppearing();
-		await _viewModel.RefreshAsync();
+		await _viewModel.Page.AppearAsync();
+	}
+
+	protected override void OnDisappearing()
+	{
+		base.OnDisappearing();
+		_viewModel.Page.Disappear();
 	}
 }

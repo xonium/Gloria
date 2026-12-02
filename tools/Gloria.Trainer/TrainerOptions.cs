@@ -16,7 +16,7 @@ public sealed record TrainerOptions(
     string? Name = null,
     string? Description = null)
 {
-    private static readonly string[] Known = ["extract", "train", "report", "publish", "reference"];
+    private static readonly string[] Known = ["extract", "train", "report", "publish", "reference", "bench"];
 
     public string FeatureDirectory => Path.Combine(OutputDirectory, "features");
 

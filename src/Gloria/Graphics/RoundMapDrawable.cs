@@ -102,9 +102,13 @@ public sealed class RoundMapDrawable : IDrawable
 		}
 
 		// Where players died, in their team's color.
-		foreach (var kill in replay.Kills.Where(k => k.Tick <= tick))
+		// Plain loops from here on: this runs every frame, and LINQ would allocate for each player and kill.
+		foreach (var kill in replay.Kills)
 		{
-			var victim = replay.Players.FirstOrDefault(p => p.SteamId == kill.Victim);
+			if (kill.Tick > tick)
+				continue;
+
+			var victim = PlayerOf(replay, kill.Victim);
 			var color = TeamColor(victim?.Team ?? Team.None).WithAlpha(0.9f * LevelAlpha(kill.Position.Z));
 			MapPainter.DrawDeath(canvas, ToScreen(kill.Position.X, kill.Position.Y), color, 5, 2.5f);
 		}
@@ -112,8 +116,12 @@ public sealed class RoundMapDrawable : IDrawable
 		DrawBomb(canvas, replay, tick, ToScreen, Units, LevelAlpha);
 
 		// Living players, the viewed one last so it is on top.
-		foreach (var p in replay.Players.OrderBy(p => p.SteamId == ViewedSteamId))
+		for (var n = 0; n <= replay.Players.Count; n++)
 		{
+			var p = n < replay.Players.Count ? replay.Players[n] : PlayerOf(replay, ViewedSteamId);
+			if (p is null || (n < replay.Players.Count && p.SteamId == ViewedSteamId))
+				continue;
+
 			if (!p.Has(i, ReplayFlags.Present) || !IsAlive(replay, p, i, tick))
 				continue;
 
@@ -156,9 +164,12 @@ public sealed class RoundMapDrawable : IDrawable
 		}
 
 		// The killer's line to the victim, fading out.
-		foreach (var kill in replay.Kills.Where(k => k.Tick <= tick && tick - k.Tick < KillLineSeconds * replay.TickRate))
+		foreach (var kill in replay.Kills)
 		{
-			if (kill.Attacker is not { } attacker || replay.Players.FirstOrDefault(p => p.SteamId == attacker) is not { } killer)
+			if (kill.Tick > tick || tick - kill.Tick >= KillLineSeconds * replay.TickRate)
+				continue;
+
+			if (kill.Attacker is not { } attacker || PlayerOf(replay, attacker) is not { } killer)
 				continue;
 
 			var at = (int)replay.SampleOf(kill.Tick);
@@ -233,8 +244,30 @@ public sealed class RoundMapDrawable : IDrawable
 	};
 
 	/// <summary>Alive at the sample and not killed by this tick (the kill is exact, the sample can lag).</summary>
-	private static bool IsAlive(RoundReplay replay, ReplayPlayer p, int sample, double tick) =>
-		p.Has(sample, ReplayFlags.Alive) && !replay.Kills.Any(k => k.Victim == p.SteamId && k.Tick <= tick);
+	private static bool IsAlive(RoundReplay replay, ReplayPlayer p, int sample, double tick)
+	{
+		if (!p.Has(sample, ReplayFlags.Alive))
+			return false;
+
+		foreach (var kill in replay.Kills)
+		{
+			if (kill.Victim == p.SteamId && kill.Tick <= tick)
+				return false;
+		}
+
+		return true;
+	}
+
+	private static ReplayPlayer? PlayerOf(RoundReplay replay, ulong steamId)
+	{
+		foreach (var p in replay.Players)
+		{
+			if (p.SteamId == steamId)
+				return p;
+		}
+
+		return null;
+	}
 
 	private static void DrawUtility(ICanvas canvas, RoundReplay replay, double tick, Func<float, float, PointF> toScreen, Func<float, float> units, Func<float, float> levelAlpha)
 	{
@@ -247,7 +280,7 @@ public sealed class RoundMapDrawable : IDrawable
 
 			var at = toScreen(u.Position.X, u.Position.Y);
 			var level = levelAlpha(u.Position.Z);
-			var thrower = replay.Players.FirstOrDefault(p => p.SteamId == u.Thrower);
+			var thrower = u.Thrower is { } by ? PlayerOf(replay, by) : null;
 			var team = TeamColor(thrower?.Team ?? Team.None);
 			var left = (float)((u.EndTick - tick) / rate);
 			switch (u.Kind)

@@ -61,9 +61,9 @@ public sealed class SprayViewModel : ObservableObject
 			if (await _compared.AskToAddAsync())
 				await RefreshAsync();
 		});
-		_profiles.CurrentChanged += async (_, _) => await RefreshAsync();
-		_profiles.Profiles.CollectionChanged += async (_, _) => await RefreshAsync();
-		queue.DemoImported += async (_, _) => await RefreshAsync();
+		_profiles.CurrentChanged += (_, _) => Page.Request();
+		_profiles.Profiles.CollectionChanged += (_, _) => Page.Request();
+		queue.DemoImported += (_, _) => Page.Request();
 	}
 
 	public IReadOnlyList<ChoiceOption> Periods { get; }
@@ -126,6 +126,9 @@ public sealed class SprayViewModel : ObservableObject
 		"A spray is one press of fire, so a burst started mid-magazine counts from bullet 1 again. "
 		+ "The solid line is the share of sprays that reached each bullet; the dashed line is how often that bullet hit an enemy "
 		+ $"(left out where fewer than {GunSpray.MinBulletsForHitRate} were fired). ▼ marks the bullet that killed most often.";
+
+	/// <summary>Refreshes on imports and profile changes only while the page shows; it refreshes when it appears anyway.</summary>
+	public VisibleRefresh Page => field ??= new(RefreshAsync);
 
 	public async Task RefreshAsync()
 	{

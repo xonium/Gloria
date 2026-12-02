@@ -80,7 +80,7 @@ public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory
     public async Task<IReadOnlyList<MatchSummary>> MatchesAsync(ulong steamId, CancellationToken ct = default)
     {
         await using var db = dbFactory.CreateDbContext();
-        var data = await LoadAsync(db, steamId, demoId: null, ct);
+        var data = await LoadAsync(db, steamId, demoId: null, ct, names: false);
         return data.Demos
             .Select(d => Summarize(d, data))
             .OrderByDescending(m => m.PlayedAt)
@@ -239,7 +239,7 @@ public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory
     public async Task<ProgressData> ProgressAsync(ulong steamId, int? lastDemos = null, CancellationToken ct = default)
     {
         await using var db = dbFactory.CreateDbContext();
-        var data = await LoadAsync(db, steamId, demoId: null, ct);
+        var data = await LoadAsync(db, steamId, demoId: null, ct, names: false);
         var current = data.Demos
             .Where(d => d.AnalysisVersionKey == currentAnalysisVersion)
             .OrderByDescending(d => d.PlayedAt).ThenByDescending(d => d.Id)
@@ -384,7 +384,8 @@ public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory
             kills.Count);
     }
 
-    private static async Task<PlayerData> LoadAsync(GloriaDbContext db, ulong steamId, int? demoId, CancellationToken ct)
+    /// <param name="names">False skips every player's name in those demos, for queries that show no opponents.</param>
+    private static async Task<PlayerData> LoadAsync(GloriaDbContext db, ulong steamId, int? demoId, CancellationToken ct, bool names = true)
     {
         var demos = await db.DemoPlayers
             .Where(p => p.SteamId == steamId && (demoId == null || p.DemoId == demoId))
@@ -441,16 +442,18 @@ public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory
                 e.OpponentHealthAtStart))
             .ToListAsync(ct);
 
-        var names = await db.DemoPlayers
-            .Where(p => ids.Contains(p.DemoId))
-            .Select(p => new { p.DemoId, p.SteamId, p.Name })
-            .ToListAsync(ct);
+        var named = names
+            ? await db.DemoPlayers
+                .Where(p => ids.Contains(p.DemoId))
+                .Select(p => new { p.DemoId, p.SteamId, p.Name })
+                .ToDictionaryAsync(n => (n.DemoId, n.SteamId), n => n.Name, ct)
+            : [];
 
         return new PlayerData(
             demos,
-            rounds.ToLookup(r => r.DemoId),
-            facts.ToLookup(f => f.DemoId),
-            names.ToDictionary(n => (n.DemoId, n.SteamId), n => n.Name));
+            rounds.GroupBy(r => r.DemoId).ToDictionary(g => g.Key, g => (IReadOnlyList<RoundInfoRow>)g.ToList()),
+            facts.GroupBy(f => f.DemoId).ToDictionary(g => g.Key, g => (IReadOnlyList<Facts>)g.ToList()),
+            named);
     }
 
     private MatchSummary Summarize(DemoInfo d, PlayerData data)
@@ -631,13 +634,13 @@ public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory
 
     private sealed record PlayerData(
         IReadOnlyList<DemoInfo> Demos,
-        ILookup<int, RoundInfoRow> Rounds,
-        ILookup<int, Facts> Facts,
+        IReadOnlyDictionary<int, IReadOnlyList<RoundInfoRow>> Rounds,
+        IReadOnlyDictionary<int, IReadOnlyList<Facts>> Facts,
         IReadOnlyDictionary<(int DemoId, ulong SteamId), string> Names)
     {
-        public IReadOnlyList<RoundInfoRow> RoundsOf(int demoId) => Rounds[demoId].ToList();
+        public IReadOnlyList<RoundInfoRow> RoundsOf(int demoId) => Rounds.TryGetValue(demoId, out var rounds) ? rounds : [];
 
-        public IReadOnlyList<Facts> FactsOf(int demoId) => Facts[demoId].ToList();
+        public IReadOnlyList<Facts> FactsOf(int demoId) => Facts.TryGetValue(demoId, out var facts) ? facts : [];
 
         public string NameOf(int demoId, ulong steamId) =>
             Names.TryGetValue((demoId, steamId), out var name) ? name : steamId.ToString();

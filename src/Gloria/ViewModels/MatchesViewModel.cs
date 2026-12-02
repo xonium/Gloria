@@ -30,8 +30,8 @@ public sealed class MatchesViewModel : ObservableObject
 		];
 		HabitOptions = ["Any main habit", .. Enum.GetValues<AimCategory>().Select(Display.Habit), "No habit flagged"];
 		ClearFiltersCommand = new Command(ClearFilters);
-		queue.DemoImported += async (_, _) => await RefreshAsync();
-		_profiles.CurrentChanged += async (_, _) => await RefreshAsync();
+		queue.DemoImported += (_, _) => Page.Request();
+		_profiles.CurrentChanged += (_, _) => Page.Request();
 	}
 
 	public ObservableCollection<MatchRow> Matches { get; } = [];
@@ -73,6 +73,9 @@ public sealed class MatchesViewModel : ObservableObject
 	public bool HasNoMatches => Matches.Count == 0 && _all.Count > 0;
 
 	public string Subtitle { get => _subtitle; private set => Set(ref _subtitle, value); }
+
+	/// <summary>Refreshes on imports and profile changes only while the page shows; it refreshes when it appears anyway.</summary>
+	public VisibleRefresh Page => field ??= new(RefreshAsync);
 
 	public async Task RefreshAsync()
 	{

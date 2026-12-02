@@ -144,8 +144,8 @@ public sealed class TrendsViewModel : ObservableObject
 			if (await _compared.AskToAddAsync())
 				await RefreshAsync();
 		});
-		_profiles.CurrentChanged += async (_, _) => await RefreshAsync();
-		_profiles.Profiles.CollectionChanged += async (_, _) => await RefreshAsync();
+		_profiles.CurrentChanged += (_, _) => Page.Request();
+		_profiles.Profiles.CollectionChanged += (_, _) => Page.Request();
 	}
 
 	public IReadOnlyList<ChoiceOption> Periods { get; }
@@ -220,6 +220,9 @@ public sealed class TrendsViewModel : ObservableObject
 	public string ChartNote => IsMulti
 		? $"Each line is one player's median of their last {RollingWindow} demos. Everyone's latest demo is at the right edge, so the same spot can be a different day for each player."
 		: $"Dots are single demos; the line is the median of the last {RollingWindow} demos, so one odd match doesn't swing it.";
+
+	/// <summary>Refreshes on imports and profile changes only while the page shows; it refreshes when it appears anyway.</summary>
+	public VisibleRefresh Page => field ??= new(RefreshAsync);
 
 	public async Task RefreshAsync()
 	{

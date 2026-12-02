@@ -73,7 +73,7 @@ public sealed partial class PlayerViewModel : ObservableObject
 		_profiles = profiles;
 		StartCommand = new Command(async () => await StartAsync());
 		_queue.Changed += (_, _) => OnQueueChanged();
-		_queue.DemoImported += async (_, _) => await RefreshAsync();
+		_queue.DemoImported += (_, _) => Page.Request();
 	}
 
 	public ObservableCollection<CandidateItem> Candidates { get; } = [];
@@ -155,6 +155,9 @@ public sealed partial class PlayerViewModel : ObservableObject
 	private int _refresh;
 
 	public bool HasListText => ListText.Length > 0;
+
+	/// <summary>Refreshes on imports and profile changes only while the page shows; it refreshes when it appears anyway.</summary>
+	public VisibleRefresh Page => field ??= new(RefreshAsync);
 
 	public async Task RefreshAsync()
 	{

@@ -30,6 +30,8 @@ public sealed class DemoFileDemoParser : IDemoParser
 
         // Fire events whose shot counter is read once the tick's entity updates have arrived.
         var pendingFires = new List<(int EventIndex, CCSPlayerPawn Pawn)>();
+        // Reused by every sample: a demo has over a hundred thousand of them.
+        var tracked = new List<(CCSPlayerController Controller, CCSPlayerPawn Pawn, int Index)>(12);
 
         int Tick() => parser.CurrentDemoTick.Value;
 
@@ -109,7 +111,7 @@ public sealed class DemoFileDemoParser : IDemoParser
                 return;
             }
 
-            SampleTick(parser, timeline, Tick());
+            SampleTick(parser, timeline, Tick(), tracked);
         };
 
         var reader = DemoFileReader.Create(parser, demo);
@@ -160,12 +162,16 @@ public sealed class DemoFileDemoParser : IDemoParser
         pending.Clear();
     }
 
-    private static void SampleTick(CsDemoParser parser, PlayerTimelineBuilder timeline, int tick)
+    private static void SampleTick(
+        CsDemoParser parser,
+        PlayerTimelineBuilder timeline,
+        int tick,
+        List<(CCSPlayerController Controller, CCSPlayerPawn Pawn, int Index)> tracked)
     {
+        tracked.Clear();
         // Map entity slots to local player indexes first, so spotted masks can be resolved.
         Span<int> localBySlot = stackalloc int[128];
         localBySlot.Fill(-1);
-        var tracked = new List<(CCSPlayerController Controller, CCSPlayerPawn Pawn, int Index)>(12);
         foreach (var controller in parser.PlayersIncludingDisconnected)
         {
             if (controller.SteamID == 0 || controller.PlayerPawn is not { IsActive: true } pawn)
