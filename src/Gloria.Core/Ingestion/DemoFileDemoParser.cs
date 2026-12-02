@@ -14,9 +14,10 @@ public sealed class DemoFileDemoParser : IDemoParser
     // 5: the first live round is no longer dropped when the match start is announced during it.
     // 6: hurt events carry the victim's remaining health, for damage per round.
     // 7: fire events carry the shooter's consecutive-shot counter, for sprays.
+    // 8: a round the demo ends in the middle of is kept, without a winner.
     // Grenade and bomb events and the HasBomb flag were added later without a bump: they only feed the round replay,
     // which has its own version (RoundReplay.Version), so the trainer's cached features stay valid.
-    public int Version => 7;
+    public int Version => 8;
 
     public async Task<ParsedDemo> ParseAsync(Stream demo, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
     {
@@ -118,6 +119,7 @@ public sealed class DemoFileDemoParser : IDemoParser
         }
 
         await reader.ReadAllAsync(cancellationToken);
+        rounds.Finish(parser.CurrentDemoTick.Value);
         ResolveShotCounters(events, pendingFires);
 
         foreach (var player in parser.PlayersIncludingDisconnected)

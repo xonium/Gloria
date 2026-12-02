@@ -10,15 +10,15 @@ namespace Gloria.Core.Classification;
 /// </summary>
 public static class RuleBasedAimLabeler
 {
-    public const float OvershootDegrees = 1.5f;
-    public const int UndershootCorrections = 2;
+    public const float OvershootDegrees = AimThresholds.OvershootDegrees;
+    public const int UndershootCorrections = AimThresholds.UndershootCorrections;
     public const float MovingSpeedRatio = 1f;
 
     /// <summary>
     /// The first shot is hasty when the crosshair was more than this many body half-widths from the body axis,
     /// i.e. off the body. A fixed angle does not work: the best cut on real demos fell from 3.5° at close range to 0.5° at long range.
     /// </summary>
-    public const float OnTargetBodyHalfWidths = 1f;
+    public const float OnTargetBodyHalfWidths = AimThresholds.OnTargetBodyHalfWidths;
     public const float SlowReactionSeconds = 0.6f;
 
     /// <summary>

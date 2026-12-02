@@ -413,7 +413,8 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 			+ $" · lasted {seconds:0.00} s · {e.DistanceAtFirstShot:N0} units apart · {e.PlayerHealthAtStart} vs {e.OpponentHealthAtStart} HP"
 			+ (e.FiredFirst ? " · you fired first" : " · they fired first");
 
-		_accurateSpeed = StaticWeaponData.Instance.Find(e.FirstShotWeapon)?.AccurateSpeedThreshold ?? 0;
+		// The same threshold the metrics judged the shots against (unscoped: the trace doesn't record zoom).
+		_accurateSpeed = ((IWeaponData)StaticWeaponData.Instance).AccurateSpeed(e.FirstShotWeapon);
 		_tickRate = Math.Max(d.TickRate, 1);
 		BuildVerdicts(e);
 		BuildScores(e);

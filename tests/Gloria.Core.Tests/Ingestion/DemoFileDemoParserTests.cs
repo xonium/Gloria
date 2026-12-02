@@ -23,6 +23,8 @@ public class DemoFileDemoParserTests
         output.WriteLine($"map {demo.MapName}, {demo.Rounds.Count} rounds, {timeline.SteamIds.Count} tracked players, " +
                          $"{timeline.RecordedTicks.Count} rows over ticks {timeline.FirstTick}..{timeline.LastTick} of {demo.TickCount}");
         Assert.True(demo.Rounds.Count >= 10, $"Only {demo.Rounds.Count} live rounds.");
+        // A complete demo ends after its last round: nothing is left over as a round cut short (parser version 8).
+        Assert.All(demo.Rounds, r => Assert.True(r.Winner is Team.Terrorist or Team.CounterTerrorist, $"Round {r.Number} has no winner."));
 
         // The first live round counts, even when the demo starts inside it (parser version 5).
         var matchStart = demo.Events.OfType<MatchStartEvent>().Last().Tick;

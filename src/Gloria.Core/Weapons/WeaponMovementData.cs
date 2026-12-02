@@ -27,4 +27,11 @@ public interface IWeaponData
 
     /// <summary>The weapon's class; <see cref="WeaponClass.Other"/> for knives, grenades, the taser, C4 and unknown names.</summary>
     WeaponClass Classify(string weapon);
+
+    /// <summary>
+    /// The speed up to which the weapon fires accurately. Guns missing from the table get that of a typical
+    /// 240 u/s gun, so a shot with one still has a threshold to be judged against.
+    /// </summary>
+    float AccurateSpeed(string weapon, bool scoped = false) =>
+        Find(weapon)?.AccurateSpeedThresholdWhen(scoped) ?? StaticWeaponData.FallbackAccurateSpeed;
 }

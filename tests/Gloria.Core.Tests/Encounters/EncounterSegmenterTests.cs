@@ -25,6 +25,24 @@ public class EncounterSegmenterTests
     }
 
     [Fact]
+    public void APlayerWhoJoinsAfterFreezeEnd_StillHasEncountersThatRound_OnBothSides()
+    {
+        // B connects at tick 90, after the round went live at 64.
+        var demo = Duel()
+            .Joins(B, 90)
+            .AimPath(A, B, (100, 20), (110, 0))
+            .AimPath(B, A, (100, 10), (110, 0))
+            .Spotted(B, by: A, 100, 130)
+            .Spotted(A, by: B, 100, 130)
+            .Fire(111, B).Hurt(111, A, B)
+            .Fire(112, A).Hurt(112, B, A).Death(112, B, A)
+            .Build(300);
+
+        Assert.Equal(EncounterOutcome.Kill, Assert.Single(_segmenter.Segment(demo, A)).Outcome);
+        Assert.Equal(EncounterOutcome.Death, Assert.Single(_segmenter.Segment(demo, B)).Outcome);
+    }
+
+    [Fact]
     public void VictimWhoNeverFired_IsDroppedAndCountedAsADeathWithoutShots()
     {
         var demo = Duel()

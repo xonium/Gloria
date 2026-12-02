@@ -32,9 +32,20 @@ public sealed class DemoAnalyzer(
     private readonly IEncounterFeatureExtractor _features = features ?? new EncounterFeatureExtractor();
     private readonly OutcomeLabeler _labeler = labeler ?? new OutcomeLabeler();
 
-    /// <summary>Changes whenever any stage changes, so cached analysis output can be invalidated.</summary>
+    /// <summary>
+    /// Changes whenever a stage that the encounters and their features depend on changes, so cached analysis output
+    /// can be invalidated. What only stored demos depend on (sprays, traces, scoreboard numbers, round replays) is
+    /// versioned in the importer's key, so changing it leaves the trainer's cached features valid.
+    /// <list type="bullet">
+    /// <item>s, the segmenter: also covers <see cref="ShotAttribution"/> and the visibility sources.</item>
+    /// <item>m, the metrics: also covers <see cref="BodyModel"/>, <see cref="Recoil"/> and the weapon table.</item>
+    /// <item>f, the feature schema: also covers <see cref="EncounterFeatureExtractor"/> and the rule labels.</item>
+    /// <item>l, the outcome labels.</item>
+    /// </list>
+    /// <c>AnalysisFingerprintTests</c> fails when the output changes without one of them changing.
+    /// </summary>
     public string VersionKey =>
-        $"s{_segmenter.Version}-m{_metrics.Version}-f{EncounterFeatures.SchemaVersion}-l{_labeler.Version}-r{SprayAnalyzer.Version}";
+        $"s{_segmenter.Version}-m{_metrics.Version}-f{EncounterFeatures.SchemaVersion}-l{_labeler.Version}";
 
     /// <summary><see cref="VersionKey"/> with the parser's version in front, for results that also depend on what was parsed.</summary>
     public string VersionKeyFor(IDemoParser parser) => $"p{parser.Version}-{VersionKey}";

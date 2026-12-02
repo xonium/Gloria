@@ -9,6 +9,9 @@ public sealed class StaticWeaponData : IWeaponData
     // Firing is accurate up to roughly a third of the weapon's max speed.
     private const float DefaultAccurateFraction = 0.34f;
 
+    /// <summary>The accurate speed of a typical 240 u/s gun, for guns missing from the table.</summary>
+    public const float FallbackAccurateSpeed = 240f * DefaultAccurateFraction;
+
     private static readonly Dictionary<string, WeaponMovementData> Weapons = Table()
         .ToDictionary(w => w.Weapon, StringComparer.OrdinalIgnoreCase);
 

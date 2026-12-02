@@ -117,6 +117,9 @@ public sealed record EncounterTrace(
 
 public static class EncounterTraceBuilder
 {
+    /// <summary>Bumped when the content of a trace changes, so stored demos are analyzed again.</summary>
+    public const int Version = 1;
+
     public const float LeadSeconds = 0.5f;
 
     /// <summary>Null when the player or opponent has no recorded state in the encounter.</summary>

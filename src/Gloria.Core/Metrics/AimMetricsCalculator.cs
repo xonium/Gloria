@@ -8,7 +8,7 @@ namespace Gloria.Core.Metrics;
 public sealed record AimMetricsOptions
 {
     /// <summary>The crosshair is on target when its error to the body axis is at most this many body half-widths.</summary>
-    public float OnTargetBodyHalfWidths { get; init; } = 1f;
+    public float OnTargetBodyHalfWidths { get; init; } = AimThresholds.OnTargetBodyHalfWidths;
 
     /// <summary>Below this initial error there is no approach to overshoot or undershoot.</summary>
     public float MinApproachDegrees { get; init; } = 3f;
@@ -49,8 +49,6 @@ public sealed record AimMetricsOptions
 /// <summary>Scores one encounter from the analyzed player's view angles and movement relative to the opponent.</summary>
 public sealed class AimMetricsCalculator(IWeaponData? weapons = null, AimMetricsOptions? options = null) : IAimMetricsCalculator
 {
-    // Used for guns missing from the weapon table: a typical 240 u/s max speed.
-    private const float FallbackAccurateSpeed = 240f * 0.34f;
 
     private readonly IWeaponData _weapons = weapons ?? StaticWeaponData.Instance;
     private readonly AimMetricsOptions _options = options ?? new AimMetricsOptions();
@@ -102,8 +100,8 @@ public sealed class AimMetricsCalculator(IWeaponData? weapons = null, AimMetrics
             ? BodyModel.AngularError(meAtApproach, themAtApproach)
             : errorAtShot;
         var (peakOvershoot, corrections) = Approach(timeline, encounter, approachStart, first.Tick, rate);
-        var approach = peakOvershoot >= 1.5f ? AimApproach.Overshoot
-            : corrections >= 2 ? AimApproach.Undershoot
+        var approach = peakOvershoot >= AimThresholds.OvershootDegrees ? AimApproach.Overshoot
+            : corrections >= AimThresholds.UndershootCorrections ? AimApproach.Undershoot
             : timeToOnTarget is not null ? AimApproach.OnTarget
             : AimApproach.Unknown;
 
@@ -194,8 +192,7 @@ public sealed class AimMetricsCalculator(IWeaponData? weapons = null, AimMetrics
     private float OnTargetDegrees(in PlayerTickState me, in PlayerTickState them) =>
         _options.OnTargetBodyHalfWidths * BodyModel.HalfWidthDegrees(BodyModel.Distance(me, them));
 
-    private float AccurateSpeed(string weapon, bool scoped) =>
-        _weapons.Find(weapon)?.AccurateSpeedThresholdWhen(scoped) ?? FallbackAccurateSpeed;
+    private float AccurateSpeed(string weapon, bool scoped) => _weapons.AccurateSpeed(weapon, scoped);
 
     /// <summary>Both players' state at the sub-tick moment of a shot fired at <paramref name="tick"/>.</summary>
     private bool TryGetAtShot(PlayerTimeline timeline, ulong player, ulong opponent, int tick, out PlayerTickState me, out PlayerTickState them)

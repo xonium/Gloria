@@ -37,7 +37,7 @@ public sealed class DemoRecord
     /// <summary>Metric code version of the stored analysis; re-analyze when it is behind.</summary>
     public int AnalysisVersion { get; set; }
 
-    /// <summary><c>DemoImporter.AnalysisVersionKey</c> of the stored encounters, e.g. "p7-s3-m6-f3-l1-r1-k1".</summary>
+    /// <summary><c>DemoImporter.AnalysisVersionKey</c> of the stored encounters, e.g. "p8-s4-m6-f3-l1-k1-g1-r1-t1".</summary>
     public string AnalysisVersionKey { get; set; } = "";
 
     public List<DemoPlayerRecord> Players { get; set; } = [];

@@ -545,10 +545,12 @@ public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory
 
     private static char Side(string teams, int round) => round < teams.Length ? teams[round] : '-';
 
-    private static bool? Won(string teams, int round, Team winner) => Side(teams, round) switch
+    /// <summary>Null when the player's side is unknown, or nobody won: the demo ended during the round.</summary>
+    private static bool? Won(string teams, int round, Team winner) => (Side(teams, round), winner) switch
     {
-        'T' => winner == Team.Terrorist,
-        'C' => winner == Team.CounterTerrorist,
+        (_, not (Team.Terrorist or Team.CounterTerrorist)) => null,
+        ('T', _) => winner == Team.Terrorist,
+        ('C', _) => winner == Team.CounterTerrorist,
         _ => null,
     };
 

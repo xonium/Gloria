@@ -37,7 +37,7 @@ public sealed class EncounterSegmenter(IVisibilitySource? visibility = null, Seg
 {
     private readonly SegmenterOptions _options = options ?? new SegmenterOptions();
 
-    public int Version => 3;
+    public int Version => 4;
 
     public IReadOnlyList<Encounter> Segment(ParsedDemo demo, ulong playerSteamId) =>
         SegmentWithStats(demo, playerSteamId).Encounters;
@@ -107,11 +107,25 @@ public sealed class EncounterSegmenter(IVisibilitySource? visibility = null, Seg
 
     private static IEnumerable<ulong> OpponentsIn(ParsedDemo demo, ulong player, RoundInfo round)
     {
-        if (!demo.Timeline.TryGet(player, round.FreezeEndTick, out var me))
+        if (TeamIn(demo, player, round) is not { } mine)
             return [];
 
-        return demo.Timeline.SteamIds.Where(id =>
-            demo.Timeline.TryGet(id, round.FreezeEndTick, out var other) && ShotAttribution.AreOpponents(me.Team, other.Team));
+        return demo.Timeline.SteamIds.Where(id => TeamIn(demo, id, round) is { } theirs && ShotAttribution.AreOpponents(mine, theirs));
+    }
+
+    /// <summary>
+    /// The player's team in the round: at freeze end, or for someone who connected later (a late join, a reconnect)
+    /// at their first tick in the round. Before version 4 those players had no encounters that round, on either side.
+    /// </summary>
+    private static Team? TeamIn(ParsedDemo demo, ulong player, RoundInfo round)
+    {
+        for (var tick = round.FreezeEndTick; tick <= round.EndTick; tick++)
+        {
+            if (demo.Timeline.TryGet(player, tick, out var state))
+                return state.Team;
+        }
+
+        return null;
     }
 
     private static List<int> ContactTicks(

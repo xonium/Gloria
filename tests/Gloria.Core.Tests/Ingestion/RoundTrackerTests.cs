@@ -55,6 +55,45 @@ public class RoundTrackerTests
     }
 
     [Fact]
+    public void ARoundTheDemoEndsIn_IsKeptWithoutAWinner()
+    {
+        var tracker = new RoundTracker();
+        tracker.Start(100, warmup: false);
+        tracker.FreezeEnd(200);
+        tracker.End(900, Team.Terrorist);
+        tracker.Start(1000, warmup: false);
+        tracker.FreezeEnd(1100);
+        tracker.Finish(1500);
+
+        Assert.Equal(
+            [new RoundInfo(1, 100, 200, 900, Team.Terrorist), new RoundInfo(2, 1000, 1100, 1500, Team.None)],
+            tracker.Rounds);
+    }
+
+    [Fact]
+    public void TheEndOfTheDemo_AddsNothingAfterAFinishedRoundOrDuringFreezeTime()
+    {
+        var finished = new RoundTracker();
+        finished.Start(100, warmup: false);
+        finished.FreezeEnd(200);
+        finished.End(900, Team.Terrorist);
+        finished.Finish(950);
+
+        var frozen = new RoundTracker();
+        frozen.Start(100, warmup: false);
+        frozen.Finish(150);
+
+        var warmup = new RoundTracker();
+        warmup.Start(100, warmup: true);
+        warmup.FreezeEnd(200);
+        warmup.Finish(900);
+
+        Assert.Single(finished.Rounds);
+        Assert.Empty(frozen.Rounds);
+        Assert.Empty(warmup.Rounds);
+    }
+
+    [Fact]
     public void AMatchStartWithoutAFreezeEndLeavesTheFreezeEndAtTheStart()
     {
         var tracker = new RoundTracker();

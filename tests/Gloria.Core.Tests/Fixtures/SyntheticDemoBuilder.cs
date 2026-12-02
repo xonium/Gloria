@@ -17,6 +17,7 @@ public sealed class SyntheticDemoBuilder
     private readonly List<(ulong Target, ulong Observer, int From, int To)> _spotted = [];
     private readonly List<DemoEvent> _events = [];
     private readonly List<RoundInfo> _rounds = [];
+    private readonly Dictionary<ulong, int> _joins = [];
 
     /// <summary>A player's scripted state. Null fields keep the default (standing still, facing +X).</summary>
     public readonly record struct Pose(Vector3? Position = null, float? Yaw = null, float? Pitch = null, Vector3? Velocity = null, string? Weapon = null, int? Health = null, bool HasBomb = false);
@@ -24,6 +25,13 @@ public sealed class SyntheticDemoBuilder
     public SyntheticDemoBuilder Player(ulong id, Team team, Vector3 position)
     {
         _players.Add((id, team, position));
+        return this;
+    }
+
+    /// <summary>The player has no recorded state before <paramref name="tick"/>, as someone who connects late.</summary>
+    public SyntheticDemoBuilder Joins(ulong id, int tick)
+    {
+        _joins[id] = tick;
         return this;
     }
 
@@ -95,6 +103,9 @@ public sealed class SyntheticDemoBuilder
             timeline.BeginTick(tick);
             foreach (var (id, team, position) in _players)
             {
+                if (_joins.TryGetValue(id, out var joined) && tick < joined)
+                    continue;
+
                 var pose = _poses.LastOrDefault(p => p.Id == id && tick >= p.From && tick <= p.To) is { Pose: { } f } ? f(tick) : default;
                 var dead = deaths[id].Any(d => d < tick);
                 var state = new PlayerTickState(

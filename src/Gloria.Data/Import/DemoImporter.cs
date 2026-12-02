@@ -4,6 +4,7 @@ using Gloria.Core.Classification;
 using Gloria.Core.Encounters;
 using Gloria.Core.Ingestion;
 using Gloria.Core.Replays;
+using Gloria.Core.Sprays;
 using Gloria.Data.Corrections;
 using Gloria.Data.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -46,10 +47,14 @@ public sealed class DemoImporter(
 
     /// <summary>
     /// Parser and analysis versions of what this importer stores; demos stored under another key are older. The
-    /// scoreboard numbers (-k) and round replays (-g) come after the analysis key: only stored demos depend on them,
-    /// not the trainer's cached features.
+    /// scoreboard numbers (-k), round replays (-g), sprays (-r) and encounter traces (-t) come after the analysis
+    /// key: only stored demos depend on them, not the trainer's cached features.
     /// </summary>
-    public string AnalysisVersionKey => $"{_analyzer.VersionKeyFor(parser)}-k{PlayerMatchStats.Version}-g{RoundReplay.Version}";
+    public string AnalysisVersionKey => StoredVersionKey(_analyzer.VersionKeyFor(parser));
+
+    /// <summary><paramref name="analysisKey"/> with the versions of everything else an import stores.</summary>
+    public static string StoredVersionKey(string analysisKey) =>
+        $"{analysisKey}-k{PlayerMatchStats.Version}-g{RoundReplay.Version}-r{SprayAnalyzer.Version}-t{EncounterTraceBuilder.Version}";
 
     public async Task<ImportResult> ImportAsync(string path, IProgress<ImportProgress>? progress = null, CancellationToken cancellationToken = default)
     {

@@ -15,7 +15,7 @@ public class DemoAnalyzerSmokeTests
         var output = TestContext.Current.TestOutputHelper!;
 
         var watch = Stopwatch.StartNew();
-        var analysis = new DemoAnalyzer().Analyze(demo);
+        var analysis = new DemoAnalyzer().Analyze(demo, TestContext.Current.CancellationToken);
         var rows = analysis.Encounters;
         output.WriteLine($"{rows.Count} encounters in {watch.Elapsed.TotalSeconds:F1} s; dropped {analysis.Segmentation.DroppedWithoutShots} without shots " +
                          $"({analysis.Segmentation.DroppedDeathsWithoutShots} of them deaths)");

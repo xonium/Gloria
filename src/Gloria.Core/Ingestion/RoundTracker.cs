@@ -42,4 +42,16 @@ public sealed class RoundTracker
 
         _current = null;
     }
+
+    /// <summary>
+    /// The demo ended. A live round that was being played (the recording was cut, or the server stopped) is kept
+    /// up to <paramref name="lastTick"/>, with no winner. A round still in freeze time is not: nothing happened in it.
+    /// </summary>
+    public void Finish(int lastTick)
+    {
+        if (_current is { Warmup: false, FreezeEnd: { } freezeEnd } c && lastTick > freezeEnd)
+            _rounds.Add(new RoundInfo(_rounds.Count + 1, c.Start, freezeEnd, lastTick, Team.None));
+
+        _current = null;
+    }
 }
