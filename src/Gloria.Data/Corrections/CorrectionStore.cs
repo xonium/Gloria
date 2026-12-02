@@ -16,6 +16,9 @@ public sealed class CorrectionStore(IDbContextFactory<GloriaDbContext> dbFactory
 {
     private const int Batch = 1000;
 
+    /// <summary>Held while encounter flags are rewritten, so a verdict and a reclassification can't overwrite each other.</summary>
+    private readonly SemaphoreSlim _writes = new(1, 1);
+
     /// <summary>Raised after a correction was set or cleared, or stored encounters were reclassified.</summary>
     public event EventHandler? Changed;
 
@@ -40,6 +43,19 @@ public sealed class CorrectionStore(IDbContextFactory<GloriaDbContext> dbFactory
     /// updates the encounter's flags. Returns the new <see cref="EncounterRecord.Flags"/> and primary category.
     /// </summary>
     public async Task<(int Flags, AimCategory? Primary)?> SetAsync(int encounterId, AimCategory category, bool? value, CancellationToken ct = default)
+    {
+        await _writes.WaitAsync(ct);
+        try
+        {
+            return await SetLockedAsync(encounterId, category, value, ct);
+        }
+        finally
+        {
+            _writes.Release();
+        }
+    }
+
+    private async Task<(int Flags, AimCategory? Primary)?> SetLockedAsync(int encounterId, AimCategory category, bool? value, CancellationToken ct)
     {
         await using var db = dbFactory.CreateDbContext();
         var encounter = await db.Encounters.FirstOrDefaultAsync(e => e.Id == encounterId, ct);
@@ -117,40 +133,51 @@ public sealed class CorrectionStore(IDbContextFactory<GloriaDbContext> dbFactory
     /// <returns>How many encounters were reclassified.</returns>
     public async Task<int> ReclassifyAsync(IAimClassifier classifier, bool all = false, CancellationToken ct = default)
     {
+        // One classifier for the name and the scores: the app can swap in a retrained model at any time.
+        classifier = classifier.Snapshot;
         var source = classifier.Source;
-        Dictionary<string, CorrectionLookup> byDemo;
-        Dictionary<int, string> hashes;
-        await using (var db = dbFactory.CreateDbContext())
-        {
-            byDemo = (await db.Corrections.AsNoTracking().ToListAsync(ct))
-                .GroupBy(c => c.DemoHash)
-                .ToDictionary(g => g.Key, g => new CorrectionLookup(g));
-            hashes = await db.Demos.AsNoTracking().ToDictionaryAsync(d => d.Id, d => d.ContentHash, ct);
-        }
-
         var total = 0;
         var lastId = 0;
         while (true)
         {
-            await using var db = dbFactory.CreateDbContext();
-            var batch = await db.Encounters
-                .Where(e => e.Id > lastId && (all || e.ClassifierSource != source))
-                .OrderBy(e => e.Id)
-                .Take(Batch)
-                .ToListAsync(ct);
-            if (batch.Count == 0)
-                break;
-
-            var classifications = classifier.Classify(batch.Select(e => e.ToFeatures()).ToList());
-            for (var i = 0; i < batch.Count; i++)
+            // A verdict the user sets meanwhile waits for the batch, and the next batch reads it: read once up
+            // front, the corrections would be stale and a later batch would undo the verdict's flags.
+            await _writes.WaitAsync(ct);
+            try
             {
-                var corrections = hashes.TryGetValue(batch[i].DemoId, out var hash) ? byDemo.GetValueOrDefault(hash)?.For(batch[i]) : null;
-                batch[i].ApplyClassification(classifications[i], source, corrections);
-            }
+                await using var db = dbFactory.CreateDbContext();
+                var batch = await db.Encounters
+                    .Where(e => e.Id > lastId && (all || e.ClassifierSource != source))
+                    .OrderBy(e => e.Id)
+                    .Take(Batch)
+                    .ToListAsync(ct);
+                if (batch.Count == 0)
+                    break;
 
-            await db.SaveChangesAsync(ct);
-            total += batch.Count;
-            lastId = batch[^1].Id;
+                var demoIds = batch.Select(e => e.DemoId).Distinct().ToList();
+                var hashes = await db.Demos.AsNoTracking()
+                    .Where(d => demoIds.Contains(d.Id))
+                    .ToDictionaryAsync(d => d.Id, d => d.ContentHash, ct);
+                var wanted = hashes.Values.ToList();
+                var byDemo = (await db.Corrections.AsNoTracking().Where(c => wanted.Contains(c.DemoHash)).ToListAsync(ct))
+                    .GroupBy(c => c.DemoHash)
+                    .ToDictionary(g => g.Key, g => new CorrectionLookup(g));
+
+                var classifications = classifier.Classify(batch.Select(e => e.ToFeatures()).ToList());
+                for (var i = 0; i < batch.Count; i++)
+                {
+                    var corrections = hashes.TryGetValue(batch[i].DemoId, out var hash) ? byDemo.GetValueOrDefault(hash)?.For(batch[i]) : null;
+                    batch[i].ApplyClassification(classifications[i], source, corrections);
+                }
+
+                await db.SaveChangesAsync(ct);
+                total += batch.Count;
+                lastId = batch[^1].Id;
+            }
+            finally
+            {
+                _writes.Release();
+            }
         }
 
         if (total > 0)

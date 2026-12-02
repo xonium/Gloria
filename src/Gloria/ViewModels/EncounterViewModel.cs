@@ -168,6 +168,7 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 	private readonly CorrectionStore _corrections;
 	private readonly PlaybackClock _playback;
 	private EncounterDetail? _detail;
+	private int _loads;
 	private EncounterTrace? _trace;
 	private int _startIndex;
 	private float _accurateSpeed = 1;
@@ -393,9 +394,13 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 	private async Task LoadAsync(int id)
 	{
 		Stop();
-		_detail = await _readModel.EncounterDetailAsync(id);
-		if (_detail is not { } d)
+		// Previous and Next can be pressed faster than an encounter loads: only the last one asked for is shown.
+		var load = ++_loads;
+		var detail = await _readModel.EncounterDetailAsync(id);
+		if (load != _loads || detail is not { } d)
 			return;
+
+		_detail = detail;
 
 		Watch.Reset(d.DemoFile);
 		var e = d.Record;
@@ -413,13 +418,20 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 		BuildVerdicts(e);
 		BuildScores(e);
 		BuildOutlook(e);
-		await BuildCorrectionsAsync(e);
-		Map.Art = await _art.MapAsync(d.MapName);
-		Map.MapName = d.MapName;
-		Replay.Agent = d.Trace?.Scene is { } scene
+		var verdicts = await _corrections.ForEncounterAsync(e.Id);
+		var map = await _art.MapAsync(d.MapName);
+		var agent = d.Trace?.Scene is { } scene
 			? await _art.AgentAsync(scene.OpponentTeam == Core.Ingestion.Team.CounterTerrorist ? "ct" : "t")
 			: null;
+		if (load != _loads)
+			return;
+
+		BuildCorrections(e, verdicts);
+		Map.Art = map;
+		Map.MapName = d.MapName;
+		Replay.Agent = agent;
 		LoadTrace(d);
+		await Training.RefreshCountsAsync();
 	}
 
 	private void LoadTrace(EncounterDetail d)
@@ -681,28 +693,30 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 			: $"{e.ClassifierSource} · flags at 50%.";
 	}
 
-	private async Task BuildCorrectionsAsync(EncounterRecord e)
+	private void BuildCorrections(EncounterRecord e, IReadOnlyDictionary<AimCategory, bool> verdicts)
 	{
-		var verdicts = await _corrections.ForEncounterAsync(e.Id);
 		CorrectionItems.Clear();
 		foreach (var category in Enum.GetValues<AimCategory>())
-			CorrectionItems.Add(new CorrectionItem(category, e.Probability(category), verdicts.TryGetValue(category, out var v) ? v : null, SetCorrectionAsync));
-		await Training.RefreshCountsAsync();
+		{
+			// Each button keeps the encounter it was made for, whatever the page shows by the time it is pressed.
+			CorrectionItems.Add(new CorrectionItem(
+				category,
+				e.Probability(category),
+				verdicts.TryGetValue(category, out var v) ? v : null,
+				(item, value) => SetCorrectionAsync(e, item, value)));
+		}
 	}
 
-	private async Task SetCorrectionAsync(CorrectionItem item, bool? value)
+	private async Task SetCorrectionAsync(EncounterRecord e, CorrectionItem item, bool? value)
 	{
-		if (_detail is not { } d)
-			return;
-
-		var e = d.Record;
 		if (await _corrections.SetAsync(e.Id, item.Category, value) is not { } result)
 			return;
 
 		item.UserValue = value;
 		e.Flags = result.Flags;
 		e.PrimaryCategory = result.Primary;
-		BuildVerdicts(e);
+		if (ReferenceEquals(_detail?.Record, e))
+			BuildVerdicts(e);
 		await Training.OnCorrectedAsync();
 	}
 

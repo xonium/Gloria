@@ -145,8 +145,23 @@ public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory
             roundNumber,
             round.Winner,
             names.DistinctBy(n => n.SteamId).ToDictionary(n => n.SteamId, n => n.Name),
-            RoundReplayCodec.Decode(round.Data),
+            Decoded(round.Data, RoundReplayCodec.Decode),
             ExistingFile(demo.FilePath));
+    }
+
+    /// <summary>A stored blob that can't be read (cut short, damaged) is shown as missing, not as a failure.</summary>
+    private static T? Decoded<T>(byte[]? data, Func<byte[]?, T?> decode)
+        where T : class
+    {
+        try
+        {
+            return decode(data);
+        }
+        catch (Exception)
+        {
+            // Decoding only reads the bytes it is given, so whatever went wrong is in them.
+            return null;
+        }
     }
 
     public async Task<EncounterDetail?> EncounterDetailAsync(int encounterId, CancellationToken ct = default)
@@ -185,7 +200,7 @@ public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory
             opponent ?? record.OpponentSteamId.ToString(),
             demo.TickRate,
             (record.StartTick - (freezeEnd ?? record.StartTick)) / (double)Math.Max(demo.TickRate, 1),
-            TraceCodec.Decode(record.Trace),
+            Decoded(record.Trace, TraceCodec.Decode),
             index > 0 ? siblings[index - 1] : null,
             index >= 0 && index < siblings.Count - 1 ? siblings[index + 1] : null,
             ExistingFile(demo.FilePath));

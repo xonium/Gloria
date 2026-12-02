@@ -152,12 +152,21 @@ public sealed partial class PlayerViewModel : ObservableObject
 		}
 	}
 
+	private int _refresh;
+
 	public bool HasListText => ListText.Length > 0;
 
 	public async Task RefreshAsync()
 	{
-		_demoCount = await _readModel.DemoCountAsync();
-		_all = await _readModel.PlayerCandidatesAsync();
+		// A newer refresh wins over one still loading.
+		var refresh = ++_refresh;
+		var demoCount = await _readModel.DemoCountAsync();
+		var all = await _readModel.PlayerCandidatesAsync();
+		if (refresh != _refresh)
+			return;
+
+		_demoCount = demoCount;
+		_all = all;
 		_tracked = _profiles.Profiles.Select(p => p.SteamId).ToHashSet();
 		Show();
 

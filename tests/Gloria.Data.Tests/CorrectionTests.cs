@@ -121,6 +121,61 @@ public sealed class CorrectionTests : IDisposable
         Assert.Equal(30f, e.PreAimErrorDegrees);
     }
 
+    [Fact]
+    public async Task Reclassify_KeepsAVerdictSetWhileItRuns()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        // More than one batch of encounters; the verdict is for the last one and arrives during the first batch.
+        int lastId;
+        await using (var db = _factory.CreateDbContext())
+        {
+            var demo = new DemoRecord { ContentHash = "many", FileName = "many.dem", ImportedAt = DateTimeOffset.UnixEpoch };
+            for (var i = 0; i < 1001; i++)
+            {
+                demo.Encounters.Add(new EncounterRecord
+                {
+                    PlayerSteamId = 1,
+                    OpponentSteamId = 2,
+                    RoundNumber = 1,
+                    StartTick = i * 10,
+                    EndTick = i * 10 + 5,
+                    FirstShotTick = i * 10 + 1,
+                    FirstShotWeapon = "ak47",
+                    OpponentWeapon = "m4a1",
+                    PreAimErrorDegrees = 2f,
+                    ClassifierSource = "model test",
+                });
+            }
+
+            db.Demos.Add(demo);
+            await db.SaveChangesAsync(ct);
+            lastId = demo.Encounters[^1].Id;
+        }
+
+        Task? verdict = null;
+        var classifier = new CallbackClassifier(() => verdict ??= _store.SetAsync(lastId, AimCategory.Overshoot, true, ct));
+
+        Assert.Equal(1001, await _store.ReclassifyAsync(classifier, ct: ct));
+        await verdict!;
+
+        await using (var db = _factory.CreateDbContext())
+            Assert.True((await db.Encounters.SingleAsync(e => e.Id == lastId, ct)).Has(AimCategory.Overshoot));
+    }
+
+    /// <summary>The rules, with something happening each time a batch is classified.</summary>
+    private sealed class CallbackClassifier(Action onClassify) : IAimClassifier
+    {
+        private readonly RuleBasedAimClassifier _rules = new();
+
+        public string Source => "callback";
+
+        public IReadOnlyList<AimClassification> Classify(IReadOnlyList<EncounterFeatures> encounters)
+        {
+            onClassify();
+            return _rules.Classify(encounters);
+        }
+    }
+
     private async Task<int> AddDemoAsync(string hash, float hastyProbability, int round = 3, float? preAimError = 2f)
     {
         var encounter = new EncounterRecord

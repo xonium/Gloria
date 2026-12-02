@@ -10,6 +10,7 @@ namespace Gloria.Services;
 /// <item>GLORIA_CAPTURE_SCROLL scrolls the page down by that many pixels before the capture, to check what is below the fold.</item>
 /// <item>GLORIA_RECORD records the scene named by GLORIA_RECORD_SCENE (replay, overview or compare) as frames into that
 /// folder, then quits; see <see cref="DevRecorder"/>.</item>
+/// <item>GLORIA_THROW throws an exception with that message on the UI thread, as a failing page query would.</item>
 /// </list>
 /// Combine with GLORIA_DATA_DIR to run against a scratch database.
 /// </summary>
@@ -39,6 +40,16 @@ public static class DevHooks
 		{
 			await DevRecorder.RunAsync(shell, folder, Environment.GetEnvironmentVariable("GLORIA_RECORD_SCENE") ?? "");
 			return;
+		}
+
+		// Fails the way a page's query would, to check that the app reports it and carries on.
+		if (Environment.GetEnvironmentVariable("GLORIA_THROW") is { Length: > 0 } message)
+		{
+			MainThread.BeginInvokeOnMainThread(async () =>
+			{
+				await Task.Yield();
+				throw new InvalidOperationException(message);
+			});
 		}
 
 		if (Environment.GetEnvironmentVariable("GLORIA_CAPTURE") is not { Length: > 0 } path)

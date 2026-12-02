@@ -68,6 +68,8 @@ public sealed class MatchesViewModel : ObservableObject
 
 	public bool IsFiltered => MapIndex > 0 || HabitIndex > 0 || Results.Any(r => r.IsSelected && r.Value is not null);
 
+	private int _refresh;
+
 	public bool HasNoMatches => Matches.Count == 0 && _all.Count > 0;
 
 	public string Subtitle { get => _subtitle; private set => Set(ref _subtitle, value); }
@@ -77,8 +79,15 @@ public sealed class MatchesViewModel : ObservableObject
 		if (_profiles.Current is not { } profile)
 			return;
 
-		_all = await _readModel.MatchesAsync(profile.SteamId);
-		_total = await _readModel.DemoCountAsync();
+		// A newer refresh (another profile, another import) wins over one still loading.
+		var refresh = ++_refresh;
+		var all = await _readModel.MatchesAsync(profile.SteamId);
+		var total = await _readModel.DemoCountAsync();
+		if (refresh != _refresh)
+			return;
+
+		_all = all;
+		_total = total;
 
 		// Keep the chosen map if the player still has matches on it.
 		var map = MapIndex > 0 && MapIndex < MapOptions.Count ? MapOptions[MapIndex] : null;

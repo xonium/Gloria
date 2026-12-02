@@ -1,4 +1,4 @@
-﻿using Gloria.Data;
+﻿using Gloria.Services;
 using Microsoft.UI.Xaml;
 
 // To learn more about WinUI, the WinUI project structure,
@@ -18,23 +18,20 @@ public partial class App : MauiWinUIApplication
 	public App()
 	{
 		this.InitializeComponent();
-		// WinUI reports unhandled exceptions only as a native crash code; keep the managed details.
-		UnhandledException += (_, e) => LogCrash(e.Exception);
-		AppDomain.CurrentDomain.UnhandledException += (_, e) => LogCrash(e.ExceptionObject as Exception);
-		TaskScheduler.UnobservedTaskException += (_, e) => LogCrash(e.Exception);
+		// An exception from a page's query or a command arrives here. WinUI would end the app with only a native
+		// crash code: keep the managed details, tell the user, and carry on.
+		UnhandledException += (_, e) =>
+		{
+			e.Handled = true;
+			AppErrors.Report(e.Exception);
+		};
+		AppDomain.CurrentDomain.UnhandledException += (_, e) => AppErrors.Log(e.ExceptionObject as Exception);
+		TaskScheduler.UnobservedTaskException += (_, e) =>
+		{
+			e.SetObserved();
+			AppErrors.Log(e.Exception);
+		};
 	}
 
 	protected override MauiApp CreateMauiApp() => MauiProgram.CreateMauiApp();
-
-	private static void LogCrash(Exception? exception)
-	{
-		try
-		{
-			Directory.CreateDirectory(DatabaseLocation.DataDirectory);
-			File.AppendAllText(Path.Combine(DatabaseLocation.DataDirectory, "crash.log"), $"{DateTimeOffset.Now:O}{Environment.NewLine}{exception}{Environment.NewLine}{Environment.NewLine}");
-		}
-		catch (IOException)
-		{
-		}
-	}
 }

@@ -30,4 +30,10 @@ public interface IAimClassifier
 
     /// <summary>Classifies a batch; the result has one entry per input, in order.</summary>
     IReadOnlyList<AimClassification> Classify(IReadOnlyList<EncounterFeatures> encounters);
+
+    /// <summary>
+    /// A classifier whose <see cref="Source"/> and decisions belong together. Take it once and use it for both when
+    /// the classifier can be replaced while the app runs.
+    /// </summary>
+    IAimClassifier Snapshot => this;
 }

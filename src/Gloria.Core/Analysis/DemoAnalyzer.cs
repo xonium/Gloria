@@ -39,12 +39,13 @@ public sealed class DemoAnalyzer(
     /// <summary><see cref="VersionKey"/> with the parser's version in front, for results that also depend on what was parsed.</summary>
     public string VersionKeyFor(IDemoParser parser) => $"p{parser.Version}-{VersionKey}";
 
-    public DemoAnalysis Analyze(ParsedDemo demo)
+    public DemoAnalysis Analyze(ParsedDemo demo, CancellationToken cancellationToken = default)
     {
-        var segmentation = _segmenter.SegmentAll(demo);
+        var segmentation = _segmenter.SegmentAll(demo, cancellationToken);
         var analyzed = new List<AnalyzedEncounter>(segmentation.Encounters.Count);
         foreach (var encounter in segmentation.Encounters)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (_metrics.Calculate(demo, encounter) is not { } m)
                 continue;
 

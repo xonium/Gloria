@@ -57,12 +57,14 @@
 
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="12">
-                    <Grid ColumnDefinitions="*,Auto">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
                         <VerticalStackLayout Spacing="2">
                             <Label Text="Import queue" Style="{StaticResource H2}" SemanticProperties.HeadingLevel="Level2" />
                             <Label Text="Runs in the background, one demo at a time." Style="{StaticResource Caption}" />
                         </VerticalStackLayout>
-                        <Button Grid.Column="1" Text="Clear finished" Style="{StaticResource GhostButton}" Command="{Binding ClearFinishedCommand}" IsVisible="{Binding HasQueue}" MinimumHeightRequest="34" FontSize="13" />
+                        <Button Grid.Column="1" Text="Cancel" Style="{StaticResource GhostButton}" Command="{Binding CancelCommand}" IsVisible="{Binding IsImporting}" MinimumHeightRequest="34" FontSize="13"
+                                SemanticProperties.Description="Cancel the import queue" />
+                        <Button Grid.Column="2" Text="Clear finished" Style="{StaticResource GhostButton}" Command="{Binding ClearFinishedCommand}" IsVisible="{Binding HasQueue}" MinimumHeightRequest="34" FontSize="13" />
                     </Grid>
                     <Label Text="Nothing importing right now." Style="{StaticResource Caption}" FontSize="13" IsVisible="{Binding HasNoQueue}" />
                     <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Queue}">

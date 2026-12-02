@@ -67,9 +67,10 @@ public sealed class DemoImporter(
             {
                 var existing = await db.Demos
                     .Where(d => d.ContentHash == hash)
-                    .Select(d => new { d.Id, d.FileName })
+                    .Select(d => new { d.Id, d.FileName, d.AnalysisVersionKey })
                     .FirstOrDefaultAsync(cancellationToken);
-                if (existing is not null)
+                // One analyzed by another version is analyzed again, and replaced only once that has worked.
+                if (existing is not null && existing.AnalysisVersionKey == AnalysisVersionKey)
                     return new ImportResult(ImportStage.Skipped, existing.Id, $"Already imported as {existing.FileName}.", 0, 0, stopwatch.Elapsed);
 
                 // A demo imported again after re-analysis keeps the user's corrections.
@@ -88,11 +89,14 @@ public sealed class DemoImporter(
             }
 
             progress?.Report(new ImportProgress(ImportStage.Analyzing, 0));
-            var analysis = _analyzer.Analyze(demo);
-            var source = classifier.Source;
+            var analysis = _analyzer.Analyze(demo, cancellationToken);
+            // One classifier for the name and the scores: the app can swap in a retrained model at any time.
+            var model = classifier.Snapshot;
+            var source = model.Source;
             var classifications = analysis.Encounters.Count > 0
-                ? classifier.Classify(analysis.Encounters.Select(e => e.Features).ToList())
+                ? model.Classify(analysis.Encounters.Select(e => e.Features).ToList())
                 : [];
+            cancellationToken.ThrowIfCancellationRequested();
             var record = BuildRecord(path, hash, demo, analysis, classifications, source, corrections);
             if (userDate is { } date)
             {
@@ -100,12 +104,22 @@ public sealed class DemoImporter(
                 record.PlayedAtSource = PlayedAtSource.User;
             }
 
-
             progress?.Report(new ImportProgress(ImportStage.Saving, 0));
             await using (var db = dbFactory.CreateDbContext())
             {
+                // The older analysis of this demo goes in the same transaction as the new one arrives, so a
+                // failure or a closed app leaves the older results in place.
+                await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+                var older = await db.Demos.Where(d => d.ContentHash == hash).ToListAsync(cancellationToken);
+                if (older.Count > 0)
+                {
+                    db.Demos.RemoveRange(older);
+                    await db.SaveChangesAsync(cancellationToken);
+                }
+
                 db.Demos.Add(record);
                 await db.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
             }
 
             var traceBytes = record.Encounters.Sum(e => (long)(e.Trace?.Length ?? 0));
@@ -123,19 +137,17 @@ public sealed class DemoImporter(
     }
 
     /// <summary>
-    /// Deletes demos analyzed by another version whose file is still where it was imported from, and returns
-    /// those paths to import again. Demos whose file is gone keep their older results.
+    /// The files of demos analyzed by another version that are still where they were imported from. Importing
+    /// one again replaces its older results. Demos whose file is gone keep their older results.
     /// </summary>
-    public async Task<IReadOnlyList<string>> RemoveOutdatedAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<string>> OutdatedPathsAsync(CancellationToken cancellationToken = default)
     {
         await using var db = dbFactory.CreateDbContext();
         var outdated = await db.Demos
             .Where(d => d.AnalysisVersionKey != AnalysisVersionKey && d.FilePath != null)
+            .Select(d => d.FilePath!)
             .ToListAsync(cancellationToken);
-        var available = outdated.Where(d => File.Exists(d.FilePath)).ToList();
-        db.Demos.RemoveRange(available);
-        await db.SaveChangesAsync(cancellationToken);
-        return available.Select(d => d.FilePath!).ToList();
+        return outdated.Where(File.Exists).ToList();
     }
 
     private DemoRecord BuildRecord(

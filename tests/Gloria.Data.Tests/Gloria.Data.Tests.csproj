@@ -15,6 +15,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The synthetic demos of the Core tests, for importing without a real demo file. -->
+    <Compile Include="..\Gloria.Core.Tests\Fixtures\SyntheticDemoBuilder.cs" Link="Fixtures\SyntheticDemoBuilder.cs" />
+    <Compile Include="..\Gloria.Core.Tests\Fixtures\Scenarios.cs" Link="Fixtures\Scenarios.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Gloria.Data\Gloria.Data.csproj" />
   </ItemGroup>
 

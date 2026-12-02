@@ -50,6 +50,7 @@ public sealed class ImportViewModel : ObservableObject
 				_queue.Items.Remove(item);
 			OnQueueChanged();
 		});
+		CancelCommand = new Command(_queue.Cancel);
 		_queue.Changed += (_, _) => OnQueueChanged();
 		Folders.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasNoFolders));
 	}
@@ -64,6 +65,8 @@ public sealed class ImportViewModel : ObservableObject
 
 	public bool HasNoQueue => !HasQueue;
 
+	public bool IsImporting => _queue.Remaining > 0;
+
 	public ICommand ImportFilesCommand { get; }
 
 	public ICommand AddFolderCommand { get; }
@@ -73,6 +76,8 @@ public sealed class ImportViewModel : ObservableObject
 	public ICommand RescanCommand { get; }
 
 	public ICommand ClearFinishedCommand { get; }
+
+	public ICommand CancelCommand { get; }
 
 	public string Message
 	{
@@ -126,6 +131,7 @@ public sealed class ImportViewModel : ObservableObject
 	{
 		OnPropertyChanged(nameof(HasQueue));
 		OnPropertyChanged(nameof(HasNoQueue));
+		OnPropertyChanged(nameof(IsImporting));
 	}
 
 	private void RemoveFolder(string folder)

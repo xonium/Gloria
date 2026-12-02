@@ -48,6 +48,7 @@ public sealed class ShellViewModel : ObservableObject
 	private readonly AppSettings _settings;
 	private readonly UserModelTraining _training;
 	private int _selectedProfileIndex = -1;
+	private string _errorText = "";
 
 	public ShellViewModel(
 		ProfileState profiles,
@@ -88,6 +89,8 @@ public sealed class ShellViewModel : ObservableObject
 		_profiles.Profiles.CollectionChanged += (_, _) => RefreshProfiles();
 		_profiles.CurrentChanged += (_, _) => SyncSelection();
 		_queue.Changed += (_, _) => RefreshImport();
+		DismissErrorCommand = new Command(() => ErrorText = "");
+		AppErrors.Reported += line => ErrorText = line;
 	}
 
 	public ObservableCollection<string> ProfileNames { get; } = [];
@@ -106,6 +109,21 @@ public sealed class ShellViewModel : ObservableObject
 	public ICommand RestartToUpdateCommand { get; }
 
 	public string AnalysisLabel { get; }
+
+	/// <summary>The last failure nobody handled, until the user dismisses it.</summary>
+	public string ErrorText
+	{
+		get => _errorText;
+		private set
+		{
+			if (Set(ref _errorText, value))
+				OnPropertyChanged(nameof(HasError));
+		}
+	}
+
+	public bool HasError => ErrorText.Length > 0;
+
+	public ICommand DismissErrorCommand { get; }
 
 	public string ClassifierLabel => _training.ClassifierLabel;
 

@@ -43,15 +43,26 @@
                 </BindableLayout.ItemTemplate>
             </VerticalStackLayout>
 
-            <Border Grid.Row="3" IsVisible="{Binding IsImporting}" VerticalOptions="Start" BackgroundColor="{StaticResource Panel}" Stroke="{StaticResource Line}" StrokeShape="RoundRectangle 8" Padding="12">
-                <Border.GestureRecognizers>
-                    <TapGestureRecognizer Command="{Binding OpenQueueCommand}" />
-                </Border.GestureRecognizers>
-                <VerticalStackLayout Spacing="6">
-                    <Label Text="{Binding ImportText}" FontSize="13" />
-                    <ProgressBar Progress="{Binding ImportProgress}" />
-                </VerticalStackLayout>
-            </Border>
+            <VerticalStackLayout Grid.Row="3" Spacing="10" VerticalOptions="Start">
+                <Border IsVisible="{Binding IsImporting}" BackgroundColor="{StaticResource Panel}" Stroke="{StaticResource Line}" StrokeShape="RoundRectangle 8" Padding="12"
+                        SemanticProperties.Description="Open the import queue">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding OpenQueueCommand}" />
+                    </Border.GestureRecognizers>
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="{Binding ImportText}" FontSize="13" />
+                        <ProgressBar Progress="{Binding ImportProgress}" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border IsVisible="{Binding HasError}" BackgroundColor="{StaticResource Panel}" Stroke="{StaticResource WarnText}" StrokeShape="RoundRectangle 8" Padding="12">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="{Binding ErrorText}" FontSize="13" TextColor="{StaticResource WarnText}" LineBreakMode="WordWrap" />
+                        <Label Text="Details are in crash.log in Gloria's data folder." Style="{StaticResource Caption}" />
+                        <Button Text="Dismiss" Command="{Binding DismissErrorCommand}" Style="{StaticResource GhostButton}" MinimumHeightRequest="30" FontSize="12" HorizontalOptions="Start"
+                                SemanticProperties.Description="Dismiss the error" />
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
 
             <VerticalStackLayout Grid.Row="4" Spacing="10">
                 <Border IsVisible="{Binding Updates.IsReady}" BackgroundColor="{StaticResource AccentSofter}" Stroke="{StaticResource Accent}" StrokeShape="RoundRectangle 8" Padding="12">

@@ -15,6 +15,8 @@ public sealed class SwitchableAimClassifier(IAimClassifier initial) : IAimClassi
 
     public IAimClassifier Current => _current;
 
+    public IAimClassifier Snapshot => _current;
+
     public string Source => _current.Source;
 
     public IReadOnlyList<AimClassification> Classify(IReadOnlyList<EncounterFeatures> encounters) => _current.Classify(encounters);

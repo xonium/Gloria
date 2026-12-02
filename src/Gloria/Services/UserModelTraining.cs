@@ -163,19 +163,19 @@ public sealed class UserModelTraining : ObservableObject
 		if (labels.Count == 0)
 			return "Nothing to learn from yet: correct some encounters first.";
 
-		var bundle = new AimModelTrainer().Train(rows.Select(r => new TrainingEncounter(r.Features, r.DemoHash, r.Corrections)).ToList());
-		var candidate = new MlAimClassifier(bundle);
-		var current = _classifier.Current;
-		var before = Agreement.Of(current, labels);
-		var after = Agreement.Of(candidate, labels);
+		// Judged on corrections left out of training: every model agrees with the ones it was trained on.
+		var encounters = rows.Select(r => new TrainingEncounter(r.Features, r.DemoHash, r.Corrections)).ToList();
+		var (after, before) = HeldOutAgreement.Of(encounters, _classifier.Current);
 		if (after.Agreed < before.Agreed)
-			return $"Kept the current model: it agrees with {before} of your corrections, the retrained one only with {after}.";
+			return $"Kept the current model: it agrees with {before} of your corrections, a retrained one only with {after} when they are held back from its training.";
 
+		var bundle = new AimModelTrainer().Train(encounters);
+		var candidate = new MlAimClassifier(bundle);
 		UserModelFolder.Promote(_userRoot, bundle);
 		_isUserModel = true;
 		_classifier.Swap(candidate);
 		var reclassified = await _store.ReclassifyAsync(_classifier);
 		_log.LogInformation("Promoted user model {Version}; reclassified {Count} encounters", bundle.Manifest.ModelVersion, reclassified);
-		return $"Retrained on {rows.Count:N0} encounters with your {labels.Count} corrections. It agrees with {after} of them (the previous model: {before}).";
+		return $"Retrained on {rows.Count:N0} encounters with your {labels.Count} corrections. Held back from training, it agrees with {after} of them (the previous model: {before}).";
 	}
 }

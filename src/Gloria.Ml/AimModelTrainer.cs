@@ -19,6 +19,9 @@ public enum EvaluationMode
 
     /// <summary>One fold per demo; the reported score is the mean over folds.</summary>
     LeaveOneDemoOut,
+
+    /// <summary>No evaluation, for a model that is only trained to be scored elsewhere.</summary>
+    None,
 }
 
 public sealed record AimTrainingOptions
@@ -118,6 +121,9 @@ public sealed class AimModelTrainer(AimTrainingOptions? options = null)
 
     private (double? Auc, double? F1) Evaluate(MLContext ml, List<MlEncounterRow> rows, IDataView data)
     {
+        if (_options.Evaluation == EvaluationMode.None)
+            return (null, null);
+
         if (UseLeaveOneDemoOut(_options, rows.Select(r => r.DemoHash).Distinct().Count()))
         {
             var folds = CrossValidation.LeaveOneGroupOut(rows, r => r.DemoHash)

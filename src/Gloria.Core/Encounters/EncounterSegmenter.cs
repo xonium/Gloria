@@ -43,12 +43,13 @@ public sealed class EncounterSegmenter(IVisibilitySource? visibility = null, Seg
         SegmentWithStats(demo, playerSteamId).Encounters;
 
     /// <summary>Encounters of every tracked player.</summary>
-    public SegmentationResult SegmentAll(ParsedDemo demo)
+    public SegmentationResult SegmentAll(ParsedDemo demo, CancellationToken cancellationToken = default)
     {
         var encounters = new List<Encounter>();
         int dropped = 0, droppedDeaths = 0, unseen = 0;
         foreach (var player in demo.Timeline.SteamIds)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var result = SegmentWithStats(demo, player);
             encounters.AddRange(result.Encounters);
             dropped += result.DroppedWithoutShots;

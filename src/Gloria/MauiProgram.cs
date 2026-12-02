@@ -34,6 +34,7 @@ public static class MauiProgram
 #if DEBUG
 		builder.Logging.AddDebug();
 #endif
+		builder.Logging.AddProvider(new FileLogProvider());
 
 		var databasePath = DatabaseLocation.EnsureDefaultPath();
 		var userModels = Path.Combine(DatabaseLocation.DataDirectory, "models", "user");
@@ -108,7 +109,16 @@ public static class MauiProgram
 
 		var app = builder.Build();
 
-		DatabaseInitializer.Migrate(app.Services.GetRequiredService<IDbContextFactory<GloriaDbContext>>());
+		try
+		{
+			DatabaseInitializer.Migrate(app.Services.GetRequiredService<IDbContextFactory<GloriaDbContext>>(), databasePath);
+		}
+		catch (Exception ex)
+		{
+			// The shell shows this and quits: running on a database that didn't migrate would only fail later.
+			AppErrors.Log(ex);
+			AppErrors.StartupError = ex is DatabaseException ? ex.Message : $"Gloria couldn't open its database: {ex.Message}";
+		}
 
 		return app;
 	}

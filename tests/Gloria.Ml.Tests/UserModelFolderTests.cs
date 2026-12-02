@@ -56,6 +56,39 @@ public sealed class UserModelFolderTests : IDisposable
         Assert.Equal(new Agreement(1, 2), agreement);
     }
 
+    [Fact]
+    public void HeldOutAgreement_ScoresEveryVerdictOnce_AndRewardsAModelThatLearnsThem()
+    {
+        // The user calls every first shot more than 2 degrees off hasty; the rules draw the line elsewhere.
+        var encounters = SyntheticEncounters.Generate(600, seed: 3, demoCount: 12)
+            .Select((e, i) => i % 2 == 0
+                ? e with { Corrections = new Dictionary<AimCategory, bool> { [AimCategory.Hasty] = e.Features.AngularErrorAtFirstShot > 2f } }
+                : e)
+            .ToList();
+        var options = new AimTrainingOptions { NumberOfTrees = 20 };
+
+        var (retrained, rules) = HeldOutAgreement.Of(encounters, new RuleBasedAimClassifier(), options);
+
+        Assert.Equal(300, retrained.Total);
+        Assert.Equal(300, rules.Total);
+        Assert.True(retrained.Agreed > rules.Agreed, $"Retrained agreed with {retrained}, the rules with {rules}.");
+    }
+
+    [Fact]
+    public void HeldOutAgreement_SplitsByEncounter_WhenAllVerdictsAreInOneDemo()
+    {
+        var encounters = SyntheticEncounters.Generate(300, seed: 4, demoCount: 6)
+            .Select(e => e.DemoHash == "demo000"
+                ? e with { Corrections = new Dictionary<AimCategory, bool> { [AimCategory.Hasty] = true } }
+                : e)
+            .ToList();
+
+        var (retrained, rules) = HeldOutAgreement.Of(encounters, new RuleBasedAimClassifier(), new AimTrainingOptions { NumberOfTrees = 5 });
+
+        Assert.Equal(50, retrained.Total);
+        Assert.Equal(50, rules.Total);
+    }
+
     private static AimModelBundle Train(int seed) =>
         new AimModelTrainer(new AimTrainingOptions { NumberOfTrees = 5, Evaluation = EvaluationMode.HoldOut })
             .Train(SyntheticEncounters.Generate(400, seed));

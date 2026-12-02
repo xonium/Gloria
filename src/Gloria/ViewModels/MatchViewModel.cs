@@ -91,6 +91,7 @@ public sealed class MatchViewModel(GloriaReadModel readModel, ProfileState profi
 	private DateTime? _editDate;
 	private TimeSpan? _editTime;
 	private RoundCell? _selected;
+	private int _loads;
 	private string _title = "";
 	private string _score = "";
 	private string _result = "";
@@ -210,9 +211,13 @@ public sealed class MatchViewModel(GloriaReadModel readModel, ProfileState profi
 
 	private async Task LoadAsync(int demoId, int? round = null)
 	{
-		_detail = await readModel.MatchDetailAsync(demoId, profiles.SteamId);
-		if (_detail is not { } d)
+		// A reload can overlap the first load: only the last one asked for is shown.
+		var load = ++_loads;
+		var detail = await readModel.MatchDetailAsync(demoId, profiles.SteamId);
+		if (load != _loads || detail is not { } d)
 			return;
+
+		_detail = detail;
 
 		var m = d.Summary;
 		var row = MatchRow.From(m);

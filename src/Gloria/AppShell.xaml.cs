@@ -25,6 +25,13 @@ public partial class AppShell : Shell
 			return;
 
 		_started = true;
+		if (AppErrors.StartupError is { } error)
+		{
+			await DisplayAlertAsync("Gloria can't start", $"{error}\n\nDetails are in {AppErrors.LogPath}.", "Close");
+			Application.Current?.Quit();
+			return;
+		}
+
 		await _viewModel.StartAsync();
 		await DevHooks.RunAsync(this);
 	}

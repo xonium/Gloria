@@ -43,11 +43,13 @@ public sealed class ImportItem(string path) : ObservableObject
 /// <summary>
 /// Imports demos one at a time on a background thread and reports progress on the UI thread.
 /// Files already imported from the same path and size are not queued again, so rescanning a folder is cheap.
+/// Call its methods on the UI thread.
 /// </summary>
 public sealed class ImportQueue(DemoImporter importer, Data.Queries.GloriaReadModel readModel)
 {
-	private readonly Lock _gate = new();
+	// Both are touched on the UI thread only.
 	private bool _running;
+	private CancellationTokenSource? _current;
 
 	public ObservableCollection<ImportItem> Items { get; } = [];
 
@@ -59,15 +61,19 @@ public sealed class ImportQueue(DemoImporter importer, Data.Queries.GloriaReadMo
 	/// <summary>Raised on the UI thread when the queue changes or progresses.</summary>
 	public event EventHandler? Changed;
 
-	public async Task EnqueueAsync(IEnumerable<string> paths)
+	/// <param name="again">
+	/// Queue files that are already imported too. The importer still skips those analyzed by this version, and
+	/// replaces the results of the others.
+	/// </param>
+	public async Task EnqueueAsync(IEnumerable<string> paths, bool again = false)
 	{
-		var known = await readModel.ImportedFilesAsync();
+		var known = again ? null : await readModel.ImportedFilesAsync();
 		foreach (var path in paths.Distinct(StringComparer.OrdinalIgnoreCase))
 		{
 			var info = new FileInfo(path);
 			if (!info.Exists
-				|| known.Contains((info.FullName, info.Length))
-				|| Items.Any(i => !i.IsFinished && string.Equals(i.Path, path, StringComparison.OrdinalIgnoreCase)))
+				|| known?.Contains((info.FullName, info.Length)) == true
+				|| Items.Any(i => !i.IsFinished && string.Equals(i.Path, info.FullName, StringComparison.OrdinalIgnoreCase)))
 			{
 				continue;
 			}
@@ -76,74 +82,117 @@ public sealed class ImportQueue(DemoImporter importer, Data.Queries.GloriaReadMo
 		}
 
 		Changed?.Invoke(this, EventArgs.Empty);
-		lock (_gate)
-		{
-			if (_running)
-				return;
-			_running = true;
-		}
+		if (_running)
+			return;
 
+		_running = true;
 		_ = Task.Run(ProcessAsync);
 	}
 
 	public async Task EnqueueFolderAsync(string folder) =>
-		await EnqueueAsync(Directory.Exists(folder)
-			? Directory.EnumerateFiles(folder, "*.dem", SearchOption.AllDirectories)
-			: []);
+		await EnqueueAsync(await Task.Run(() => Directory.Exists(folder)
+			? Directory.EnumerateFiles(folder, "*.dem", SearchOption.AllDirectories).ToList()
+			: []));
+
+	/// <summary>Stops the demo being imported and drops the ones waiting. Nothing of a stopped demo is stored.</summary>
+	public void Cancel()
+	{
+		foreach (var item in Items.Where(i => i.Stage == ImportStage.Queued))
+			Finish(item, ImportStage.Skipped, "Cancelled");
+		_current?.Cancel();
+		Changed?.Invoke(this, EventArgs.Empty);
+	}
 
 	private async Task ProcessAsync()
 	{
 		while (true)
 		{
-			var item = await MainThread.InvokeOnMainThreadAsync(() => Items.FirstOrDefault(i => i.Stage == ImportStage.Queued));
-			if (item is null)
+			// Taking the next item and stopping are one step on the UI thread, where items are added: an item
+			// queued just as the worker runs dry is either taken here or starts a new worker.
+			var (item, cancel) = await MainThread.InvokeOnMainThreadAsync(() =>
 			{
-				lock (_gate)
+				var next = Items.FirstOrDefault(i => i.Stage == ImportStage.Queued);
+				if (next is null)
+				{
 					_running = false;
+					_current = null;
+					return (next, CancellationToken.None);
+				}
+
+				_current = new CancellationTokenSource();
+				next.Stage = ImportStage.Hashing;
+				return (next, _current.Token);
+			});
+			if (item is null)
 				return;
+
+			ImportResult result;
+			try
+			{
+				result = await importer.ImportAsync(item.Path, ProgressOf(item), cancel);
+			}
+			catch (OperationCanceledException)
+			{
+				result = new ImportResult(ImportStage.Skipped, null, "Cancelled", 0, 0, TimeSpan.Zero);
+			}
+			catch (Exception ex)
+			{
+				// The importer reports its own failures; this is anything else, and must not stop the queue.
+				result = new ImportResult(ImportStage.Failed, null, ex.Message, 0, 0, TimeSpan.Zero, ex.ToString());
 			}
 
-			var last = -1.0;
-			var progress = new Progress(p =>
-			{
-				var overall = Overall(p);
-				if (p.Stage == ImportStage.Parsing && overall - last < 0.01)
-					return;
-				last = overall;
-				MainThread.BeginInvokeOnMainThread(() =>
-				{
-					item.Stage = p.Stage;
-					item.Progress = overall;
-					item.Status = p.Stage switch
-					{
-						ImportStage.Hashing => "Checking if it is new",
-						ImportStage.Parsing => $"Reading the demo {p.Fraction:P0}",
-						ImportStage.Analyzing => "Finding encounters",
-						ImportStage.Saving => "Saving",
-						_ => item.Status,
-					};
-					Changed?.Invoke(this, EventArgs.Empty);
-				});
-			});
-
-			var result = await importer.ImportAsync(item.Path, progress);
 			if (result.Outcome == ImportStage.Failed)
 				LogFailure(item.Path, result);
 			await MainThread.InvokeOnMainThreadAsync(() =>
 			{
-				item.Stage = result.Outcome;
-				item.Progress = 1;
-				item.Status = result.Outcome switch
+				Finish(item, result.Outcome, result.Outcome switch
 				{
 					ImportStage.Done => $"{result.Encounters} encounters · {result.Elapsed.TotalSeconds:0.0} s",
 					ImportStage.Skipped => result.Message ?? "Already imported",
 					_ => $"Could not read: {result.Message}",
-				};
+				});
 				Changed?.Invoke(this, EventArgs.Empty);
 				if (result.Outcome == ImportStage.Done)
 					DemoImported?.Invoke(this, result);
 			});
 		}
+	}
+
+	private static void Finish(ImportItem item, ImportStage outcome, string status)
+	{
+		item.Stage = outcome;
+		item.Progress = 1;
+		item.Status = status;
+	}
+
+	private Progress ProgressOf(ImportItem item)
+	{
+		var last = -1.0;
+		return new Progress(p =>
+		{
+			var overall = Overall(p);
+			if (p.Stage == ImportStage.Parsing && overall - last < 0.01)
+				return;
+			last = overall;
+			MainThread.BeginInvokeOnMainThread(() =>
+			{
+				// A progress report can arrive after the demo finished or was cancelled.
+				if (item.IsFinished)
+					return;
+
+				item.Stage = p.Stage;
+				item.Progress = overall;
+				item.Status = p.Stage switch
+				{
+					ImportStage.Hashing => "Checking if it is new",
+					ImportStage.Parsing => $"Reading the demo {p.Fraction:P0}",
+					ImportStage.Analyzing => "Finding encounters",
+					ImportStage.Saving => "Saving",
+					_ => item.Status,
+				};
+				Changed?.Invoke(this, EventArgs.Empty);
+			});
+		});
 	}
 
 	/// <summary>
@@ -159,8 +208,9 @@ public sealed class ImportQueue(DemoImporter importer, Data.Queries.GloriaReadMo
 				System.IO.Path.Combine(Data.DatabaseLocation.DataDirectory, "import-errors.log"),
 				$"{DateTimeOffset.Now:O} {path}{Environment.NewLine}{result.Error ?? result.Message}{Environment.NewLine}{Environment.NewLine}");
 		}
-		catch (IOException)
+		catch (Exception)
 		{
+			// The log is a convenience; failing to write it must not stop the queue.
 		}
 	}
 

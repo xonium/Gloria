@@ -210,8 +210,7 @@ public sealed class OverviewViewModel : ObservableObject
 
 	private async Task ReanalyzeAsync()
 	{
-		var paths = await _importer.RemoveOutdatedAsync();
-		await _queue.EnqueueAsync(paths);
-		await RefreshAsync();
+		// Each demo keeps its older results until its new analysis is stored.
+		await _queue.EnqueueAsync(await _importer.OutdatedPathsAsync(), again: true);
 	}
 }
