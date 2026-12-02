@@ -34,7 +34,8 @@ public sealed record ImportResult(ImportStage Outcome, int? DemoId, string? Mess
 
 /// <summary>
 /// Imports one demo: hashes it, skips it if already imported, then parses and analyzes it once for every
-/// player and stores the results. Nothing parsed is cached, so the file is not needed afterwards.
+/// player and stores the results. Nothing parsed is cached: the pages work without the file, but re-analysis by
+/// a newer version and Watch in CS2 need it where it was imported from.
 /// CPU-bound: call it off the UI thread.
 /// </summary>
 public sealed class DemoImporter(

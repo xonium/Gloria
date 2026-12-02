@@ -26,7 +26,7 @@ Gloria checks for a new version every time it starts. When there is one, it down
 
 ## Your data
 
-Your imported matches, profiles, corrections and personal aim model are kept in `%LocalAppData%\Gloria.Data`. That folder is separate from the app, so it survives updates and uninstalling. Delete it yourself if you want a clean start. Gloria doesn't need the `.dem` files after it has imported them.
+Your imported matches, profiles, corrections and personal aim model are kept in `%LocalAppData%\Gloria.Data`. That folder is separate from the app, so it survives updates and uninstalling. Delete it yourself if you want a clean start. Gloria shows everything without the `.dem` files once they are imported. Keep them where they were if you can: a new version of Gloria re-analyzes them to add what it has learned to measure, and Watch in CS2 opens them in the game.
 
 ## Uninstall
 

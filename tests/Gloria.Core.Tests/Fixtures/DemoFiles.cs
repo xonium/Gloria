@@ -8,7 +8,7 @@ namespace Gloria.Core.Tests.Fixtures;
 /// </summary>
 public static class DemoFiles
 {
-    /// <summary>Trait value for tests that read real demos; exclude with <c>--filter "Category!=Demo"</c>.</summary>
+    /// <summary>Trait value for tests that read real demos; exclude with <c>dotnet test -- --filter-not-trait "Category=Demo"</c>.</summary>
     public const string Category = "Demo";
 
     public static IReadOnlyList<string> All { get; } = Find();

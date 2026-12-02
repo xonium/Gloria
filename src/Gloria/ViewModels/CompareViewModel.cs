@@ -376,6 +376,8 @@ public sealed class CompareViewModel : ObservableObject
 		"Clean encounters" => "No habit flagged",
 		"Pre-aimed" => "Within 5° of the body before the flick",
 		"Median pre-aim error" => "Crosshair off the body before the flick",
+		"Crosshair at head level" => "Pitch within a head's height of their head before the flick",
+		"Headshot kills" => "Kills where the last bullet hit the head",
 		_ => "",
 	};
 
