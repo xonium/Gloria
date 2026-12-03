@@ -55,6 +55,7 @@ public static class ReportCommand
         Dataset(md, rows, demos);
         SpottedCadence(md, demos);
         SubTickAlignment(md, rows);
+        Tracking(md, rows);
         ThresholdScans(md, rows);
         RulePrevalence(md, rows);
         FeatureBins(md, rows, binsDirectory);
@@ -123,6 +124,55 @@ public static class ReportCommand
         md.AppendLine($"| shot moment used for the features | {Auc(labeled, r => -r.Features.AngularErrorAtFirstShot):0.000} |");
         md.AppendLine($"| fire tick | {Auc(labeled, r => -r.ErrorAtFirstShotTick):0.000} |");
         md.AppendLine();
+    }
+
+    private static void Tracking(StringBuilder md, List<FeatureRow> rows)
+    {
+        var tracked = rows.Where(r => !float.IsNaN(r.TrackingOnTarget)).ToList();
+        md.AppendLine("## Tracking");
+        md.AppendLine();
+        md.AppendLine("Between the first and the last shot, the ticks where the opponent moved across the player's view: how long that");
+        md.AppendLine("was, the share of it with the aim point (crosshair plus recoil) on the body, and the mean offset along the");
+        md.AppendLine("opponent's motion (negative trails). The share is by time, as the app sums it.");
+        md.AppendLine();
+        md.AppendLine($"{tracked.Count} of {rows.Count} encounters ({Rate(tracked.Count, rows.Count)}) have enough tracking to score, " +
+                      $"{(tracked.Count == 0 ? 0 : tracked.GroupBy(r => (r.DemoHash, r.Player)).Average(g => g.Count())):0.0} per player and demo.");
+        md.AppendLine();
+        if (tracked.Count == 0)
+            return;
+
+        md.AppendLine("| | p10 | p25 | p50 | p75 | p90 |");
+        md.AppendLine("|---|---:|---:|---:|---:|---:|");
+        Percentiles("Seconds", r => r.TrackingSeconds, "0.00");
+        Percentiles("On target", r => r.TrackingOnTarget, "P0");
+        Percentiles("Lag (°)", r => r.TrackingLag, "0.00");
+        md.AppendLine();
+        md.AppendLine("| Group | Encounters | Seconds | On target | Median lag (°) | Won duel |");
+        md.AppendLine("|---|---:|---:|---:|---:|---:|");
+        Group("All", tracked);
+        foreach (var g in tracked.GroupBy(r => r.Features.DistanceToEnemy < 500 ? "Close (< 500)" : r.Features.DistanceToEnemy <= 1500 ? "Medium" : "Long (> 1500)").OrderBy(g => g.Min(r => r.Features.DistanceToEnemy)))
+            Group(g.Key, [.. g]);
+        foreach (var g in tracked.GroupBy(r => r.Features.WeaponClass).OrderByDescending(g => g.Count()))
+            Group(g.Key.ToString(), [.. g]);
+        foreach (var g in tracked.GroupBy(r => r.TrackingOnTarget < 0.25f ? "On target < 25%" : r.TrackingOnTarget < 0.5f ? "25–50%" : r.TrackingOnTarget < 0.75f ? "50–75%" : "75% and up").OrderBy(g => g.Min(r => r.TrackingOnTarget)))
+            Group(g.Key, [.. g]);
+        md.AppendLine();
+
+        void Percentiles(string name, Func<FeatureRow, float> value, string format)
+        {
+            var sorted = tracked.Select(value).Where(v => !float.IsNaN(v)).Order().ToList();
+            string At(double p) => sorted[(int)(p * (sorted.Count - 1))].ToString(format, Invariant);
+            md.AppendLine($"| {name} | {At(0.1)} | {At(0.25)} | {At(0.5)} | {At(0.75)} | {At(0.9)} |");
+        }
+
+        void Group(string name, List<FeatureRow> group)
+        {
+            var seconds = group.Sum(r => (double)r.TrackingSeconds);
+            var on = group.Sum(r => (double)r.TrackingSeconds * r.TrackingOnTarget);
+            var lags = group.Select(r => r.TrackingLag).Order().ToList();
+            md.AppendLine($"| {name} | {group.Count} | {seconds.ToString("0", Invariant)} | {(on / seconds).ToString("P0", Invariant)} | " +
+                          $"{lags[lags.Count / 2].ToString("0.00", Invariant)} | {P(RateOf(group, r => r.Labels.WonDuel))} |");
+        }
     }
 
     private static void ThresholdScans(StringBuilder md, List<FeatureRow> rows)

@@ -108,6 +108,9 @@ public static class Comparison
         new("Pre-aimed", null, MetricUnit.Share, true, false, s => Ratio(s.PreAimed, s.Judged)),
         new("Median pre-aim error", null, MetricUnit.Degrees, false, false, s => s.MedianPreAimError ?? double.NaN),
         new("Crosshair at head level", null, MetricUnit.Share, true, false, s => Ratio(s.HeadLevel, s.HeadLevelKnown)),
+        // By time, so a long spray at a strafing opponent counts for more than a short burst. How hard it is depends on how
+        // the opponents move, and a kill ends the tracking, so it isn't ranked as a weakness.
+        new("Tracking on target", null, MetricUnit.Share, true, true, s => s.TrackingSeconds > 0 ? s.TrackingOnTargetSeconds / s.TrackingSeconds : double.NaN),
         new("Headshot kills", null, MetricUnit.Share, true, false, s => Ratio(s.HeadshotKills, s.HeadshotKnown)),
         .. Enum.GetValues<AimCategory>()
             // Moving shot is the moving-first-shots line above, unless corrections change it.

@@ -199,6 +199,17 @@ public sealed class ComparisonTests : IDisposable
     }
 
     [Fact]
+    public void TrackingOnTarget_IsByTime_AndMissingWithoutTracking()
+    {
+        var metric = Comparison.Metrics.Single(m => m.Name == "Tracking on target");
+        var none = Stats(kills: 1, deaths: 1, firstShotHits: 1, known: 2, time: 0.4, moving: 0, encounters: 2);
+
+        Assert.Equal(0.25, metric.Value(none with { TrackingSeconds = 4, TrackingOnTargetSeconds = 1 }));
+        Assert.True(double.IsNaN(metric.Value(none)));
+        Assert.True(metric.HigherIsBetter);
+    }
+
+    [Fact]
     public void Gaps_LeaveOutMetricsEitherPlayerHasNoValueFor()
     {
         var you = Stats(kills: 1, deaths: 1, firstShotHits: 0, known: 0, time: null, moving: 0, encounters: 2);
@@ -231,6 +242,7 @@ public sealed class ComparisonTests : IDisposable
         records[0].DistanceAtFirstShot = 1200;
         records[0].PlayerHealthAtStart = 74;
         records[0].FiredFirst = true;
+        (records[0].TrackingSeconds, records[0].TrackingOnTarget, records[0].TrackingLag) = (0.75f, 0.5f, -1.25f);
         var player = new ReferencePlayer(
             ReferencePlayer.CurrentFormat,
             "pro",
@@ -252,6 +264,7 @@ public sealed class ComparisonTests : IDisposable
         Assert.Equal(records.Select(r => r.ToFeatures()), restored.Select(r => r.ToFeatures()));
         Assert.Equal(records.Select(r => (r.Outcome, r.FirstShotHit, r.WonDuel)), restored.Select(r => (r.Outcome, r.FirstShotHit, r.WonDuel)));
         Assert.Equal([0.45, null], restored.Select(r => r.TimeToKill));
+        Assert.Equal([(0.75f, 0.5f, -1.25f), (null, null, null)], restored.Select(r => (r.TrackingSeconds, r.TrackingOnTarget, r.TrackingLag)));
         Assert.Equal(2, restored.Select(r => r.Id).Distinct().Count());
     }
 

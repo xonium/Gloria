@@ -27,6 +27,24 @@ public static class Scenarios
         return demo;
     }
 
+    /// <summary>
+    /// From <paramref name="from"/> on, B strafes along +Y, which is leftwards across A's view, and A's aim follows B's
+    /// chest <paramref name="lead"/> degrees ahead of them (negative trails behind).
+    /// </summary>
+    public static SyntheticDemoBuilder Strafe(this SyntheticDemoBuilder demo, int from, float unitsPerSecond, float lead = 0f)
+    {
+        Vector3 At(int tick) => new(1000, unitsPerSecond * Math.Max(0, tick - from) / SyntheticDemoBuilder.TickRate, 0);
+        demo.Animate(B, 0, int.MaxValue, tick => new SyntheticDemoBuilder.Pose(Position: At(tick), Velocity: new Vector3(0, tick >= from ? unitsPerSecond : 0, 0), Yaw: 180));
+        demo.Animate(A, 0, int.MaxValue, tick =>
+        {
+            var eye = new Vector3(0, 0, PlayerTickState.StandingEyeHeight);
+            var chest = At(tick) + new Vector3(0, 0, PlayerTickState.StandingEyeHeight - Gloria.Core.Metrics.BodyModel.ChestBelowEye);
+            var (yaw, pitch) = Gloria.Core.Metrics.AimMath.AnglesTo(eye, chest);
+            return new SyntheticDemoBuilder.Pose(Yaw: yaw + lead, Pitch: pitch);
+        });
+        return demo;
+    }
+
     private static float Interpolate((int Tick, float Offset)[] keys, int tick)
     {
         if (tick <= keys[0].Tick)

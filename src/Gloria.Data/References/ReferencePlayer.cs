@@ -84,7 +84,10 @@ public sealed record ReferenceEncounter(
     float? PreAimHeight = null,
     float? PlayerSpeedAtStart = null,
     float? OpponentSpeedAtStart = null,
-    bool? Headshot = null)
+    bool? Headshot = null,
+    float? TrackingSeconds = null,
+    float? TrackingOnTarget = null,
+    float? TrackingLag = null)
 {
     public static ReferenceEncounter From(EncounterRecord e, int demo) => new(
         demo,
@@ -116,7 +119,10 @@ public sealed record ReferenceEncounter(
         e.PreAimHeight,
         e.PlayerSpeedAtStart,
         e.OpponentSpeedAtStart,
-        e.Headshot);
+        e.Headshot,
+        e.TrackingSeconds,
+        e.TrackingOnTarget,
+        e.TrackingLag);
 
     /// <param name="id">Stands in for a database id; the demo index is the <see cref="EncounterRecord.DemoId"/>.</param>
     public EncounterRecord ToRecord(int id, ulong steamId) => new()
@@ -153,5 +159,8 @@ public sealed record ReferenceEncounter(
         PlayerSpeedAtStart = PlayerSpeedAtStart,
         OpponentSpeedAtStart = OpponentSpeedAtStart,
         Headshot = Headshot,
+        TrackingSeconds = TrackingSeconds,
+        TrackingOnTarget = TrackingOnTarget,
+        TrackingLag = TrackingLag,
     };
 }

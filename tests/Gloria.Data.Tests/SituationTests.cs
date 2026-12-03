@@ -53,11 +53,13 @@ public class SituationTests
         seen.TimeToFirstShot = 0.3;
         seen.PreAimHeight = -4;
         seen.Headshot = true;
+        (seen.TrackingSeconds, seen.TrackingOnTarget, seen.TrackingLag) = (1f, 0.5f, -1f);
         var flashed = Encounter(EncounterOutcome.Death, 500, 0, 0);
         flashed.TimeToFirstShot = 2.0;
         flashed.BlindSeconds = 1.8f;
         flashed.Flags = 1 << (int)AimCategory.SlowReaction;
         flashed.PreAimHeight = -60;
+        (flashed.TrackingSeconds, flashed.TrackingOnTarget, flashed.TrackingLag) = (2f, 1f, 3f);
 
         var stats = GloriaReadModel.Tally([seen, flashed]);
 
@@ -71,6 +73,7 @@ public class SituationTests
         Assert.Equal(1, stats.HeadLevelKnown);
         Assert.Equal(1, stats.HeadshotKills);
         Assert.Equal(1, stats.HeadshotKnown);
+        Assert.Equal((1, 0.5, -1), (stats.TrackingSeconds, stats.TrackingOnTargetSeconds, stats.MedianTrackingLag));
         // The duel still counts as lost.
         Assert.Equal(1, stats.Deaths);
     }

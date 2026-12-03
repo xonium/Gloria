@@ -697,6 +697,16 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 
 		Verdicts.Add(new VerdictItem("Overshoot or undershoot", approachVerdict, e.Has(AimCategory.Overshoot) || e.Has(AimCategory.Undershoot), approach));
 
+		if (e is { TrackingSeconds: { } tracked, TrackingOnTarget: { } trackedShare })
+		{
+			// Below half a degree the average offset says little: the body is about a degree wide at 1000 units.
+			var lag = e.TrackingLag is { } l && Math.Abs(l) >= 0.5f ? l : 0f;
+			var off = trackedShare < 0.5f;
+			var side = lag < 0 ? $", trailing them by {-lag:0.0}° on average" : lag > 0 ? $", leading them by {lag:0.0}° on average" : "";
+			Verdicts.Add(new VerdictItem("Tracking", !off ? "On target" : lag < 0 ? "Trailing" : lag > 0 ? "Leading" : "Off target", off,
+				$"For {tracked:0.0} s of your shooting they were moving across your view. Your aim (crosshair plus recoil) was on their body {trackedShare:P0} of that time{side}."));
+		}
+
 		var weapon = Display.Weapon(e.FirstShotWeapon);
 		var moving = e.Has(AimCategory.MovingShot);
 		var stopping = _accurateSpeed <= 0

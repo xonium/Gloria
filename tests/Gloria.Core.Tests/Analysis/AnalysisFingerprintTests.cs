@@ -21,8 +21,8 @@ namespace Gloria.Core.Tests.Analysis;
 public class AnalysisFingerprintTests
 {
     // Update both together, from the failure message, after bumping the version of what you changed.
-    private const string RecordedVersions = "s4-m7-f3-l1-k1-g1-r1-t1-h1";
-    private const string RecordedFingerprint = "4B8C8B71AACC84B4";
+    private const string RecordedVersions = "s4-m8-f3-l1-k1-g1-r1-t1-h1";
+    private const string RecordedFingerprint = "B4AF177F264E7F4B";
 
     [Fact]
     public void TheAnalysisOutput_ChangesOnlyTogetherWithAVersion()
@@ -56,6 +56,7 @@ public class AnalysisFingerprintTests
         Assert.Contains(all, d => d.Sprays.Count > 0);
         Assert.All(all, d => Assert.NotEmpty(d.HitGroups));
         Assert.Contains(all.SelectMany(d => d.Encounters), e => e.Analyzed.Metrics.BlindSeconds > 0);
+        Assert.Contains(all.SelectMany(d => d.Encounters), e => e.Analyzed.Metrics.TrackingOnTarget is not null);
         Assert.All(all, d => Assert.NotEmpty(d.Stats));
         Assert.All(all, d => Assert.NotEmpty(d.Replays));
     }
@@ -89,6 +90,12 @@ public class AnalysisFingerprintTests
             .Spotted(B, by: A, 290, 360)
             .Fire(352, A).Hurt(352, B, A, healthAfter: 73)
             .Build(700);
+
+        // A spray at an opponent strafing across the view, trailing them a little.
+        var strafe = Duel().Strafe(400, 250, lead: -0.5f).Spotted(B, by: A, 400, 500);
+        for (var i = 0; i < 6; i++)
+            strafe.Fire(410 + i * 6, A, shotsFired: i + 1);
+        yield return strafe.Hurt(410, B, A, healthAfter: 73).Build(700);
     }
 
     private static Description Describe(ParsedDemo demo)

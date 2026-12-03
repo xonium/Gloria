@@ -26,7 +26,10 @@ public sealed record FeatureRow(
     float ErrorTwoTicksBeforeFirstShot,
     int ApproachStartTick,
     int Shots,
-    OutcomeLabels Labels);
+    OutcomeLabels Labels,
+    float TrackingSeconds = float.NaN,
+    float TrackingOnTarget = float.NaN,
+    float TrackingLag = float.NaN);
 
 /// <summary>Per-demo extraction statistics, written next to the CSV.</summary>
 public sealed record DemoSummary(
@@ -82,6 +85,9 @@ public static class FeatureCsv
         ("ErrorTwoTicksBeforeFirstShot", r => F(r.ErrorTwoTicksBeforeFirstShot)),
         ("ApproachStartTick", r => I(r.ApproachStartTick)),
         ("Shots", r => I(r.Shots)),
+        ("TrackingSeconds", r => F(r.TrackingSeconds)),
+        ("TrackingOnTarget", r => F(r.TrackingOnTarget)),
+        ("TrackingLag", r => F(r.TrackingLag)),
         (nameof(OutcomeLabels.FirstShotHit), r => B(r.Labels.FirstShotHit)),
         (nameof(OutcomeLabels.WonDuel), r => B(r.Labels.WonDuel)),
     ];
@@ -111,7 +117,10 @@ public static class FeatureCsv
         a.Metrics.AngularErrorTwoTicksBeforeFirstShot,
         a.Metrics.ApproachStartTick,
         a.Metrics.ShotTicks.Count,
-        a.Labels);
+        a.Labels,
+        a.Metrics.TrackingSeconds ?? float.NaN,
+        a.Metrics.TrackingOnTarget ?? float.NaN,
+        a.Metrics.TrackingLag ?? float.NaN);
 
     /// <summary>Writes to a temporary file first, so an interrupted run never leaves a partial cache entry.</summary>
     public static void Write(string path, IEnumerable<FeatureRow> rows, DemoSummary summary, string summaryPath)
@@ -185,7 +194,8 @@ public static class FeatureCsv
                 features,
                 PF(C("ErrorAtFirstShotTick")), PF(C("ErrorAtTickBeforeFirstShot")), PF(C("ErrorTwoTicksBeforeFirstShot")),
                 PI(C("ApproachStartTick")), PI(C("Shots")),
-                new OutcomeLabels(PB(C(nameof(OutcomeLabels.FirstShotHit))), PB(C(nameof(OutcomeLabels.WonDuel)))));
+                new OutcomeLabels(PB(C(nameof(OutcomeLabels.FirstShotHit))), PB(C(nameof(OutcomeLabels.WonDuel)))),
+                PF(C("TrackingSeconds")), PF(C("TrackingOnTarget")), PF(C("TrackingLag")));
         }
     }
 

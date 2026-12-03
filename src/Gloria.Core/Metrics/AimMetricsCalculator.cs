@@ -44,6 +44,15 @@ public sealed record AimMetricsOptions
 
     /// <summary>How far before the encounter start an opponent's shot at the player still counts for who fired first.</summary>
     public float OpponentShotLookbackSeconds { get; init; } = 1f;
+
+    /// <summary>
+    /// The player is tracking while the opponent moves across their view at least this fast (degrees per
+    /// second, the player's own strafing included). Below it they are holding an angle on a still target.
+    /// </summary>
+    public float TrackingMinTargetDegreesPerSecond { get; init; } = 5f;
+
+    /// <summary>An encounter with less tracking than this has no tracking score.</summary>
+    public float TrackingMinSeconds { get; init; } = 0.25f;
 }
 
 /// <summary>Scores one encounter from the analyzed player's view angles and movement relative to the opponent.</summary>
@@ -53,7 +62,7 @@ public sealed class AimMetricsCalculator(IWeaponData? weapons = null, AimMetrics
     private readonly IWeaponData _weapons = weapons ?? StaticWeaponData.Instance;
     private readonly AimMetricsOptions _options = options ?? new AimMetricsOptions();
 
-    public int Version => 7;
+    public int Version => 8;
 
     public EncounterMetrics? Calculate(ParsedDemo demo, Encounter encounter)
     {
@@ -106,6 +115,7 @@ public sealed class AimMetricsCalculator(IWeaponData? weapons = null, AimMetrics
                 ? death.Headshot
                 : (bool?)null;
         var (peakOvershoot, corrections) = Approach(timeline, encounter, approachStart, first.Tick, rate);
+        var tracking = Tracking(timeline, player, opponent, first.Tick, shots[^1].Tick, rate);
         var approach = peakOvershoot >= AimThresholds.OvershootDegrees ? AimApproach.Overshoot
             : corrections >= AimThresholds.UndershootCorrections ? AimApproach.Undershoot
             : timeToOnTarget is not null ? AimApproach.OnTarget
@@ -141,7 +151,47 @@ public sealed class AimMetricsCalculator(IWeaponData? weapons = null, AimMetrics
             preAimHeight,
             meAtStart.HorizontalSpeed,
             themAtStart.HorizontalSpeed,
-            killed);
+            killed,
+            tracking?.Seconds,
+            tracking?.OnTarget,
+            tracking?.Lag);
+    }
+
+    /// <summary>
+    /// How well the player stayed on a moving opponent while shooting at them: over the ticks from the first shot
+    /// to the last where the opponent moved across the player's view, the share with the aim point (crosshair plus
+    /// recoil, so a controlled spray counts) on the body, and how far the aim point trailed (negative) or led the
+    /// opponent along their motion. Only the ticks between shots count, because there the player is certainly
+    /// trying to stay on the target; the spotted state is too coarse to say so elsewhere.
+    /// </summary>
+    private (float Seconds, float OnTarget, float Lag)? Tracking(PlayerTimeline timeline, ulong player, ulong opponent, int firstShotTick, int lastShotTick, int rate)
+    {
+        var ticks = 0;
+        var on = 0;
+        var lag = 0f;
+        for (var tick = firstShotTick; tick <= lastShotTick; tick++)
+        {
+            if (!timeline.TryGet(player, tick, out var me) || !timeline.TryGet(opponent, tick, out var them)
+                || !timeline.TryGet(player, tick - 1, out var meBefore) || !timeline.TryGet(opponent, tick - 1, out var themBefore)
+                || !me.IsAlive || !them.IsAlive || !meBefore.IsAlive || !themBefore.IsAlive)
+            {
+                continue;
+            }
+
+            var (yaw, pitch) = AimMath.AnglesTo(me.EyePosition, BodyModel.Chest(them));
+            var (yawBefore, pitchBefore) = AimMath.AnglesTo(meBefore.EyePosition, BodyModel.Chest(themBefore));
+            if (AimMath.AngleBetween(yawBefore, pitchBefore, yaw, pitch) * rate < _options.TrackingMinTargetDegreesPerSecond)
+                continue;
+
+            var aim = Recoil.BulletView(me);
+            ticks++;
+            if (BodyModel.AngularError(aim, them) <= OnTargetDegrees(me, them))
+                on++;
+            // SignedError's X is the aim's yaw minus the target's, so along the target's yaw motion it is positive ahead of them.
+            lag += BodyModel.SignedError(aim, them).X * MathF.Sign(AimMath.YawDelta(yawBefore, yaw));
+        }
+
+        return ticks > 0 && ticks >= _options.TrackingMinSeconds * rate ? (ticks / (float)rate, on / (float)ticks, lag / ticks) : null;
     }
 
     /// <summary>

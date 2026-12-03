@@ -136,6 +136,11 @@ public sealed record EncounterDetail(
 /// <param name="MedianPreAimHeight">Median crosshair height against the opponent's head, in world units; negative is below.</param>
 /// <param name="HeadshotKills">Kills by headshot.</param>
 /// <param name="HeadshotKnown">Kills where the headshot is recorded.</param>
+/// <param name="TrackingSeconds">
+/// Seconds spent shooting at an opponent who was moving across the view, over the encounters not fought flashed.
+/// </param>
+/// <param name="TrackingOnTargetSeconds">The part of <paramref name="TrackingSeconds"/> with the aim point on the opponent.</param>
+/// <param name="MedianTrackingLag">Median degrees the aim point trailed (negative) or led a moving opponent.</param>
 public sealed record EncounterStats(
     int Encounters,
     int Kills,
@@ -156,7 +161,10 @@ public sealed record EncounterStats(
     int HeadLevelKnown = 0,
     double? MedianPreAimHeight = null,
     int HeadshotKills = 0,
-    int HeadshotKnown = 0)
+    int HeadshotKnown = 0,
+    double TrackingSeconds = 0,
+    double TrackingOnTargetSeconds = 0,
+    double? MedianTrackingLag = null)
 {
     /// <summary>The crosshair counts as at head level within this many world units of the head: about a head's height.</summary>
     public const float HeadLevelUnits = 10;

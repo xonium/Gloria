@@ -39,6 +39,15 @@ public enum AimApproach
 /// <param name="PlayerSpeedAtStart">The player's horizontal speed at first contact.</param>
 /// <param name="OpponentSpeedAtStart">The opponent's horizontal speed at first contact.</param>
 /// <param name="Headshot">On a kill, whether it was a headshot; null otherwise.</param>
+/// <param name="TrackingSeconds">
+/// How long, between the first and the last shot, the opponent was moving across the player's view. Null, like the
+/// other tracking values, when that was too short to score.
+/// </param>
+/// <param name="TrackingOnTarget">The share of <paramref name="TrackingSeconds"/> the aim point (crosshair plus recoil) was on the opponent's body.</param>
+/// <param name="TrackingLag">
+/// The mean horizontal offset of the aim point from the opponent's chest while tracking, in degrees along the
+/// opponent's motion: negative trails behind them, positive leads.
+/// </param>
 public sealed record EncounterMetrics(
     Encounter Encounter,
     AimApproach Approach,
@@ -69,7 +78,10 @@ public sealed record EncounterMetrics(
     float PreAimHeight = 0,
     float PlayerSpeedAtStart = 0,
     float OpponentSpeedAtStart = 0,
-    bool? Headshot = null)
+    bool? Headshot = null,
+    float? TrackingSeconds = null,
+    float? TrackingOnTarget = null,
+    float? TrackingLag = null)
 {
     /// <summary>The player shot no later than the opponent did, or the opponent never shot at them.</summary>
     public bool FiredFirst => OpponentFirstShotTick is not { } opponent || FirstShotTick <= opponent;

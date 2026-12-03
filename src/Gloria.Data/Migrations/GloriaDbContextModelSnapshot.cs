@@ -297,6 +297,15 @@ namespace Gloria.Data.Migrations
                     b.Property<byte[]>("Trace")
                         .HasColumnType("BLOB");
 
+                    b.Property<float?>("TrackingLag")
+                        .HasColumnType("REAL");
+
+                    b.Property<float?>("TrackingOnTarget")
+                        .HasColumnType("REAL");
+
+                    b.Property<float?>("TrackingSeconds")
+                        .HasColumnType("REAL");
+
                     b.Property<float>("UndershootProbability")
                         .HasColumnType("REAL");
 

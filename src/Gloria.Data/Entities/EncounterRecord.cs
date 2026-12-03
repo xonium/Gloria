@@ -95,6 +95,18 @@ public sealed class EncounterRecord
     /// <summary>On a kill, whether it was a headshot. Null otherwise, and for encounters analyzed before it was recorded.</summary>
     public bool? Headshot { get; set; }
 
+    /// <summary>
+    /// How long, between the first and the last shot, the opponent was moving across the player's view. Null, like
+    /// the other tracking values, when that was too short to score and for encounters analyzed before it was measured.
+    /// </summary>
+    public float? TrackingSeconds { get; set; }
+
+    /// <summary>The share of <see cref="TrackingSeconds"/> the aim point (crosshair plus recoil) was on the opponent's body.</summary>
+    public float? TrackingOnTarget { get; set; }
+
+    /// <summary>Mean degrees the aim point trailed (negative) or led the opponent along their motion while tracking.</summary>
+    public float? TrackingLag { get; set; }
+
     public bool Flashed => Blindness.IsFlashed(BlindSeconds);
 
     public int PlayerHealthAtStart { get; set; }

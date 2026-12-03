@@ -375,6 +375,8 @@ public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory
         var times = judged.Where(f => f.TimeToFirstShot is not null).Select(f => f.TimeToFirstShot!.Value).Order().ToList();
         var preAim = judged.Where(f => f.PreAimError is not null).Select(f => f.PreAimError!.Value).Order().ToList();
         var heights = judged.Where(f => f.PreAimHeight is not null).Select(f => f.PreAimHeight!.Value).Order().ToList();
+        var tracked = judged.Where(f => f.TrackingSeconds is not null && f.TrackingOnTarget is not null).ToList();
+        var lags = tracked.Where(f => f.TrackingLag is not null).Select(f => (double)f.TrackingLag!.Value).Order().ToList();
         var kills = facts.Where(f => f.CountedTimeToKill is not null).Select(f => f.CountedTimeToKill!.Value).Order().ToList();
         var flicks = RuleBasedAimLabeler.Flicks.Aggregate(0, (mask, c) => mask | 1 << (int)c);
         var habits = new int[Enum.GetValues<AimCategory>().Length];
@@ -407,7 +409,10 @@ public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory
             heights.Count,
             heights.Count == 0 ? null : heights[heights.Count / 2],
             facts.Count(f => f.Headshot == true),
-            facts.Count(f => f.Headshot is not null));
+            facts.Count(f => f.Headshot is not null),
+            tracked.Sum(f => (double)f.TrackingSeconds!.Value),
+            tracked.Sum(f => (double)f.TrackingSeconds!.Value * f.TrackingOnTarget!.Value),
+            lags.Count == 0 ? null : lags[lags.Count / 2]);
     }
 
     /// <param name="names">False skips every player's name in those demos, for queries that show no opponents.</param>
@@ -471,7 +476,10 @@ public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory
                 e.PlayerSpeedAtStart,
                 e.OpponentSpeedAtStart,
                 e.Headshot,
-                e.DistanceAtFirstShot))
+                e.DistanceAtFirstShot,
+                e.TrackingSeconds,
+                e.TrackingOnTarget,
+                e.TrackingLag))
             .ToListAsync(ct);
 
         var named = names
@@ -638,7 +646,10 @@ public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory
         float? PlayerSpeed,
         float? OpponentSpeed,
         bool? Headshot,
-        float Distance)
+        float Distance,
+        float? TrackingSeconds,
+        float? TrackingOnTarget,
+        float? TrackingLag)
     {
         /// <summary>The time to kill when it counts: a kill on an opponent at full health.</summary>
         public double? CountedTimeToKill => TimeToKill is { } t && Core.Encounters.TimeToKill.Counts(OpponentHealthAtStart) ? t : null;
@@ -674,7 +685,10 @@ public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory
             e.PlayerSpeedAtStart,
             e.OpponentSpeedAtStart,
             e.Headshot,
-            e.DistanceAtFirstShot);
+            e.DistanceAtFirstShot,
+            e.TrackingSeconds,
+            e.TrackingOnTarget,
+            e.TrackingLag);
     }
 
     private sealed record PlayerData(

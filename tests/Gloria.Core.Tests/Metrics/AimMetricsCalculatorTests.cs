@@ -40,6 +40,54 @@ public class AimMetricsCalculatorTests
         Assert.InRange(m.DistanceAtFirstShot, 990f, 1010f);
     }
 
+    private static SyntheticDemoBuilder Spray(SyntheticDemoBuilder demo, int from, int shots)
+    {
+        demo.Spotted(B, by: A, from - 10, from + 100);
+        for (var i = 0; i < shots; i++)
+            demo.Fire(from + i * 6, A, shotsFired: i + 1);
+        return demo;
+    }
+
+    [Fact]
+    public void SprayThatStaysOnAStrafingOpponent_TracksThemAllTheTime()
+    {
+        var m = MetricsFor(Spray(Duel().Strafe(100, 250), 110, shots: 7).Build(300));
+
+        // Every tick from the first shot to the last: 250 u/s at 1000 units is about 14° per second.
+        Assert.Equal(37 / 64f, m.TrackingSeconds!.Value, 3);
+        Assert.Equal(1f, m.TrackingOnTarget!.Value, 3);
+        Assert.InRange(m.TrackingLag!.Value, -0.05f, 0.05f);
+    }
+
+    [Theory]
+    [InlineData(-3f)]
+    [InlineData(3f)]
+    public void AimThatTrailsOrLeadsAStrafingOpponent_IsOffTargetByThatMuch(float lead)
+    {
+        var m = MetricsFor(Spray(Duel().Strafe(100, 250, lead), 110, shots: 7).Build(300));
+
+        Assert.Equal(0f, m.TrackingOnTarget!.Value, 3);
+        Assert.InRange(m.TrackingLag!.Value, lead - 0.1f, lead + 0.1f);
+    }
+
+    [Fact]
+    public void SprayAtAStandingOpponent_IsNotTracking()
+    {
+        var m = MetricsFor(Spray(Duel().AimPath(A, B, (0, 0)), 110, shots: 7).Build(300));
+
+        Assert.Null(m.TrackingSeconds);
+        Assert.Null(m.TrackingOnTarget);
+        Assert.Null(m.TrackingLag);
+    }
+
+    [Fact]
+    public void TwoQuickShotsAtAStrafingOpponent_AreTooShortToScore()
+    {
+        var m = MetricsFor(Spray(Duel().Strafe(100, 250), 110, shots: 2).Build(300));
+
+        Assert.Null(m.TrackingOnTarget);
+    }
+
     [Fact]
     public void CrosshairThatGoesPastTheTargetAndComesBack_IsAnOvershoot()
     {
