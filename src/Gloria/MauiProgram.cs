@@ -80,6 +80,7 @@ public static class MauiProgram
 		builder.Services.AddSingleton<DemoFolderWatcher>();
 		builder.Services.AddSingleton<ProfileState>();
 		builder.Services.AddSingleton<GameArt>();
+		builder.Services.AddSingleton<RecordingTools>();
 		builder.Services.AddSingleton<Cs2Launcher>();
 		builder.Services.AddSingleton<ReferencePlayers>();
 		builder.Services.AddSingleton<UpdateService>();

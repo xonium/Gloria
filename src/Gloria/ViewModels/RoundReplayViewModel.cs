@@ -113,6 +113,7 @@ public sealed class RoundReplayViewModel : ObservableObject
 	private string? _demoFile;
 	private string? _viewedName;
 	private string? _mapName;
+	private int _roundNumber;
 	private double _position;
 	private double _maxPosition = 1;
 	private double _speed = 2;
@@ -131,6 +132,7 @@ public sealed class RoundReplayViewModel : ObservableObject
 		_art = art;
 		Watch = new WatchInGame(cs2, WatchRequest);
 		Scenario = new ScenarioInGame(cs2, () => Task.FromResult(ScenarioNow()));
+		Clip = new RecordClipInGame(cs2, ClipRequest);
 		_playback = new PlaybackClock(Advance);
 		_playback.RunningChanged += running => IsPlaying = running;
 		PlayCommand = new Command(TogglePlay);
@@ -217,6 +219,21 @@ public sealed class RoundReplayViewModel : ObservableObject
 		? new DemoWatchRequest(file, Core.Game.DemoWatch.StartTick(replay.StartTick + Position * replay.TickRate, replay.TickRate, replay.StartTick), _viewedName)
 		: null;
 
+	/// <summary>Records ten seconds from the replay's position to a video.</summary>
+	public RecordClipInGame Clip { get; }
+
+	private ClipRequest? ClipRequest()
+	{
+		if (_replay is not { } replay || _demoFile is not { } file)
+			return null;
+
+		var tick = replay.StartTick + Position * replay.TickRate;
+		var (start, end) = Core.Game.ClipCommands.MomentRange(tick, replay.TickRate, replay.StartTick, replay.EndTick);
+		var clock = TimeSpan.FromSeconds(Math.Max(0, (start - replay.FreezeEndTick) / (double)Math.Max(replay.TickRate, 1)));
+		var name = Core.Game.ClipCommands.FileName($"{_mapName} r{_roundNumber} {_viewedName} {clock:m\\.ss}");
+		return new ClipRequest(file, start, end, replay.TickRate, _viewedName, Map.ViewedSteamId, name);
+	}
+
 	/// <summary>Sets up the replay's position on a practice server in CS2.</summary>
 	public ScenarioInGame Scenario { get; }
 
@@ -256,6 +273,8 @@ public sealed class RoundReplayViewModel : ObservableObject
 		_demoFile = detail?.DemoFile;
 		_viewedName = detail?.Names.GetValueOrDefault(viewedSteamId);
 		Watch.Reset(detail?.Replay is null ? null : detail.DemoFile);
+		Clip.Reset(detail?.Replay is null ? null : detail.DemoFile);
+		_roundNumber = roundNumber;
 		_mapName = detail?.MapName;
 		Scenario.Reset(detail?.Replay is not null);
 

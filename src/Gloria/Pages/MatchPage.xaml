@@ -77,10 +77,18 @@
                             <Button Text="{Binding Scenario.ButtonText}" Style="{StaticResource GhostButton}" Command="{Binding Scenario.PlayCommand}"
                                     IsEnabled="{Binding Scenario.CanPlay}" ToolTipProperties.Text="{Binding Scenario.Hint}"
                                     SemanticProperties.Description="Replay round scenario in CS2" MinimumHeightRequest="32" FontSize="13" />
+                            <Button Text="{Binding Clip.ButtonText}" Style="{StaticResource GhostButton}" Command="{Binding Clip.RecordCommand}"
+                                    IsEnabled="{Binding Clip.CanRecord}" ToolTipProperties.Text="{Binding Clip.Hint}"
+                                    SemanticProperties.Description="Record round clip in CS2" MinimumHeightRequest="32" FontSize="13" />
                         </HorizontalStackLayout>
                     </Grid>
                     <Label Text="{Binding Watch.Status}" IsVisible="{Binding Watch.HasStatus}" Style="{StaticResource Sub}" TextColor="{StaticResource Accent}" />
                     <Label Text="{Binding Scenario.Status}" IsVisible="{Binding Scenario.HasStatus}" Style="{StaticResource Sub}" TextColor="{StaticResource Accent}" />
+                    <HorizontalStackLayout Spacing="10" IsVisible="{Binding Clip.HasStatus}">
+                        <Label Text="{Binding Clip.Status}" Style="{StaticResource Sub}" TextColor="{StaticResource Accent}" VerticalOptions="Center" />
+                        <Button Text="Show clip" Style="{StaticResource GhostButton}" Command="{Binding Clip.ShowClipCommand}" IsVisible="{Binding Clip.HasClip}"
+                                MinimumHeightRequest="28" FontSize="12" SemanticProperties.Description="Show the recorded clip" />
+                    </HorizontalStackLayout>
                     <Grid ColumnDefinitions="*,340" ColumnSpacing="20">
                         <GraphicsView x:Name="RoundMapView" Drawable="{Binding Map}" HeightRequest="680" SemanticProperties.Description="Map replay of the round" />
                         <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" RowSpacing="8" IsVisible="{Binding HasReplay}">

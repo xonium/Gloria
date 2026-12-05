@@ -208,6 +208,7 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 		Training = training;
 		Watch = new WatchInGame(cs2, WatchRequest);
 		Scenario = new ScenarioInGame(cs2, ScenarioAsync);
+		Clip = new RecordClipInGame(cs2, ClipRequest);
 		RetrainCommand = new Command(async () => await Training.RetrainAsync());
 		PlayCommand = new Command(TogglePlay);
 		StepBackCommand = new Command(() => Step(-1));
@@ -230,6 +231,9 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 
 	/// <summary>Sets up the replay's current moment on a practice server in CS2.</summary>
 	public ScenarioInGame Scenario { get; }
+
+	/// <summary>Records the duel, from just before first contact to just after its end, to a video.</summary>
+	public RecordClipInGame Clip { get; }
 
 	public MapDrawable Map { get; } = new();
 
@@ -395,6 +399,17 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 		return new DemoWatchRequest(file, Core.Game.DemoWatch.StartTick(tick, _tickRate), d.PlayerName);
 	}
 
+	/// <summary>The whole duel, whatever the replay's position.</summary>
+	private ClipRequest? ClipRequest()
+	{
+		if (_detail is not { DemoFile: { } file } d)
+			return null;
+
+		var (start, end) = Core.Game.ClipCommands.DuelRange(d.Record.StartTick, d.Record.EndTick, _tickRate);
+		var name = Core.Game.ClipCommands.FileName($"{d.MapName} r{d.Record.RoundNumber} {d.PlayerName} vs {d.OpponentName}");
+		return new ClipRequest(file, start, end, _tickRate, d.PlayerName, d.Record.PlayerSteamId, name);
+	}
+
 	/// <summary>The round at the replay's current tick: the opponent of this duel and the others alive then.</summary>
 	private async Task<Core.Game.Scenario?> ScenarioAsync()
 	{
@@ -425,6 +440,7 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 
 		Watch.Reset(d.DemoFile);
 		Scenario.Reset(true);
+		Clip.Reset(d.DemoFile);
 		var e = d.Record;
 		Title = $"Round {e.RoundNumber} · vs {d.OpponentName}";
 		Breadcrumb = $"{d.MapName} · {Display.ShortDate(d.PlayedAt)} / Round {e.RoundNumber} / vs {d.OpponentName}";

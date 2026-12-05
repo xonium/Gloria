@@ -33,8 +33,12 @@ public static partial class SteamLibraries
 		.ToList();
 
 	/// <summary>Whether CS2 is installed in any Steam library.</summary>
-	public static bool HasCs2() => Find()
-		.Any(l => File.Exists(Path.Combine(l, "steamapps", "common", "Counter-Strike Global Offensive", "game", "bin", "win64", "cs2.exe")));
+	public static bool HasCs2() => Cs2Executable() is not null;
+
+	/// <summary><c>cs2.exe</c> in the first library that has it.</summary>
+	public static string? Cs2Executable() => Find()
+		.Select(l => Path.Combine(l, "steamapps", "common", "Counter-Strike Global Offensive", "game", "bin", "win64", "cs2.exe"))
+		.FirstOrDefault(File.Exists);
 
 	[GeneratedRegex("\"path\"\\s+\"([^\"]+)\"")]
 	private static partial Regex LibraryPath();

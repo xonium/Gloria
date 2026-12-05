@@ -32,6 +32,11 @@
                     <Label Text="{Binding Subtitle}" Style="{StaticResource Sub}" />
                     <Label Text="{Binding Watch.Status}" IsVisible="{Binding Watch.HasStatus}" Style="{StaticResource Sub}" TextColor="{StaticResource Accent}" />
                     <Label Text="{Binding Scenario.Status}" IsVisible="{Binding Scenario.HasStatus}" Style="{StaticResource Sub}" TextColor="{StaticResource Accent}" />
+                    <HorizontalStackLayout Spacing="10" IsVisible="{Binding Clip.HasStatus}">
+                        <Label Text="{Binding Clip.Status}" Style="{StaticResource Sub}" TextColor="{StaticResource Accent}" VerticalOptions="Center" />
+                        <Button Text="Show clip" Style="{StaticResource GhostButton}" Command="{Binding Clip.ShowClipCommand}" IsVisible="{Binding Clip.HasClip}"
+                                MinimumHeightRequest="28" FontSize="12" SemanticProperties.Description="Show the recorded clip" />
+                    </HorizontalStackLayout>
                 </VerticalStackLayout>
                 <HorizontalStackLayout Grid.Column="1" Spacing="10" VerticalOptions="End">
                     <Button Text="{Binding Watch.ButtonText}" Style="{StaticResource GhostButton}" Command="{Binding Watch.WatchCommand}"
@@ -40,6 +45,9 @@
                     <Button Text="{Binding Scenario.ButtonText}" Style="{StaticResource GhostButton}" Command="{Binding Scenario.PlayCommand}"
                             IsEnabled="{Binding Scenario.CanPlay}" ToolTipProperties.Text="{Binding Scenario.Hint}"
                             SemanticProperties.Description="Replay scenario in CS2" />
+                    <Button Text="{Binding Clip.ButtonText}" Style="{StaticResource GhostButton}" Command="{Binding Clip.RecordCommand}"
+                            IsEnabled="{Binding Clip.CanRecord}" ToolTipProperties.Text="{Binding Clip.Hint}"
+                            SemanticProperties.Description="Record clip in CS2" />
                     <Button Text="Previous" Style="{StaticResource GhostButton}" Command="{Binding PreviousCommand}" />
                     <Button Text="Next" Style="{StaticResource GhostButton}" Command="{Binding NextCommand}" />
                 </HorizontalStackLayout>
