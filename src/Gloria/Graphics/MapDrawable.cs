@@ -1,5 +1,6 @@
 using Gloria.Core.Analysis;
 using Gloria.Core.Maps;
+using Gloria.Core.Replays;
 using Gloria.Services;
 
 namespace Gloria.Graphics;
@@ -8,11 +9,16 @@ namespace Gloria.Graphics;
 /// Where the encounter happened, seen from above on the map's radar: both players' paths up to now, which way
 /// each is facing, the line between them, where the player stood at each shot and where the kill was. The view
 /// zooms to the area around both paths; the radar level follows the player's altitude on two-level maps.
+/// Under the duel, the round at that moment (utility, the bomb, the other players, faintly) is drawn by
+/// <see cref="RoundScenePainter"/>, the same as on the Match page's round map.
 /// </summary>
 public sealed class MapDrawable : IDrawable
 {
 	// The view shows at least this much of the world across, so a close duel still shows its surroundings.
 	private const float MinSpanUnits = 1400;
+
+	// The other players of the round, behind the duel.
+	private const float OthersAlpha = 0.45f;
 
 	private static readonly Color Background = MapPainter.Background;
 
@@ -28,6 +34,14 @@ public sealed class MapDrawable : IDrawable
 	public int StartIndex { get; set; }
 
 	public float Position { get; set; }
+
+	/// <summary>The encounter's round, or null for demos imported before round replays.</summary>
+	public RoundReplay? Round { get; set; }
+
+	public IReadOnlyDictionary<ulong, string> Names { get; set; } = new Dictionary<ulong, string>();
+
+	/// <summary>The two duelists, drawn by this map rather than the round's layer.</summary>
+	public IReadOnlySet<ulong> Duelists { get; set; } = RoundSceneStyle.NoneHidden;
 
 	public void Draw(ICanvas canvas, RectF rect)
 	{
@@ -83,6 +97,14 @@ public sealed class MapDrawable : IDrawable
 		// Dim the radar so the paths stand out.
 		canvas.FillColor = Background.WithAlpha(0.35f);
 		canvas.FillRectangle(rect);
+
+		if (Round is { } round)
+		{
+			float Units(float worldUnits) => worldUnits / map.Scale * zoom;
+			float LevelAlpha(float z) => art.Lower is not null && map.IsLower(z) != lower ? 0.35f : 1f;
+			RoundScenePainter.Draw(canvas, round, trace.StartTick + Position, new MapFrame(ToScreen, Units, LevelAlpha),
+				new RoundSceneStyle(Names, 0, Duelists, OthersAlpha));
+		}
 
 		MapPainter.DrawPath(canvas, scene.OpponentX, scene.OpponentY, from, current, Display.Loss.WithAlpha(0.85f), ToScreen);
 		MapPainter.DrawPath(canvas, scene.PlayerX, scene.PlayerY, from, current, Display.Accent.WithAlpha(0.85f), ToScreen);

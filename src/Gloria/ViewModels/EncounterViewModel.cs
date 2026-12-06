@@ -168,6 +168,8 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 	private readonly CorrectionStore _corrections;
 	private readonly PlaybackClock _playback;
 	private EncounterDetail? _detail;
+	// The encounter's round, for the map and Replay scenario; null when the demo has no round replays.
+	private RoundReplayDetail? _round;
 	private int _loads;
 	private EncounterTrace? _trace;
 	private int _startIndex;
@@ -417,8 +419,7 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 			return null;
 
 		var tick = _trace is { } trace ? trace.StartTick + (int)Math.Round(Position) : d.Record.StartTick;
-		var round = await _readModel.RoundReplayAsync(d.Record.DemoId, d.Record.RoundNumber);
-		if (round?.Replay is not { } replay)
+		if (_round is not { Replay: { } replay } round)
 		{
 			Scenario.Reset(false);
 			return null;
@@ -437,6 +438,7 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 			return;
 
 		_detail = detail;
+		_round = null;
 
 		Watch.Reset(d.DemoFile);
 		Scenario.Reset(true);
@@ -459,6 +461,7 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 		BuildOutlook(e);
 		var verdicts = await _corrections.ForEncounterAsync(e.Id);
 		var map = await _art.MapAsync(d.MapName);
+		var roundReplay = await RoundOfAsync(e);
 		var agent = d.Trace?.Scene is { } scene
 			? await _art.AgentAsync(scene.OpponentTeam == Core.Ingestion.Team.CounterTerrorist ? "ct" : "t")
 			: null;
@@ -466,11 +469,28 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 			return;
 
 		BuildCorrections(e, verdicts);
+		_round = roundReplay;
 		Map.Art = map;
 		Map.MapName = d.MapName;
+		Map.Round = roundReplay?.Replay;
+		Map.Names = roundReplay?.Names ?? new Dictionary<ulong, string>();
+		Map.Duelists = new HashSet<ulong> { e.PlayerSteamId, e.OpponentSteamId };
 		Replay.Agent = agent;
 		LoadTrace(d);
 		await Training.RefreshCountsAsync();
+	}
+
+	/// <summary>The encounter's round replay; null without one, or when it can't be read, so the duel still shows.</summary>
+	private async Task<RoundReplayDetail?> RoundOfAsync(EncounterRecord e)
+	{
+		try
+		{
+			return await _readModel.RoundReplayAsync(e.DemoId, e.RoundNumber);
+		}
+		catch (Exception)
+		{
+			return null;
+		}
 	}
 
 	private void LoadTrace(EncounterDetail d)
