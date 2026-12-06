@@ -10,7 +10,11 @@ namespace Gloria.Services;
 public sealed record DemoWatchRequest(string DemoFile, int Tick, string? PlayerName);
 
 /// <summary>What to record: a demo file, the demo ticks the clip starts and ends at, the player to follow (by name, and by SteamID for the kill feed), and a file name.</summary>
-public sealed record ClipRequest(string DemoFile, int StartTick, int EndTick, int TickRate, string? PlayerName, ulong? PlayerSteamId, string FileName);
+public sealed record ClipRequest(string DemoFile, int StartTick, int EndTick, int TickRate, string? PlayerName, ulong? PlayerSteamId, string FileName)
+{
+	/// <summary>What is on screen besides the game; chosen in the clip options before recording.</summary>
+	public ClipLook Look { get; init; } = ClipLook.Minimal;
+}
 
 /// <summary>What a recording did, for the status line, and the clip it saved.</summary>
 public sealed record ClipResult(string Status, string? File);
@@ -253,7 +257,7 @@ public sealed class Cs2Launcher(RecordingTools tools, ILogger<Cs2Launcher> logge
 		VConsoleClient? console = null;
 		string? folder = null;
 		var recording = false;
-		var asPlayer = false;
+		var looked = false;
 		int? xray = null;
 		Task<bool> Ask(string title, string message, string accept) => MainThread.InvokeOnMainThreadAsync(() => confirm(title, message, accept));
 		static ClipResult Fail(string status) => new(status, null);
@@ -323,12 +327,12 @@ public sealed class Cs2Launcher(RecordingTools tools, ILogger<Cs2Launcher> logge
 			foreach (var command in ClipCommands.Setup(folder))
 				await console.SendAsync(command, ct);
 
-			// The clip shows what the player saw (see ClipCommands.AsPlayer); the x-ray setting is the user's, so it goes back.
+			// The look chosen for the clip (see ClipCommands.Look); the x-ray setting is the user's, so it goes back.
 			xray = ClipCommands.IntConvar(
 				await console.QueryAsync(ClipCommands.XrayConvar, TimeSpan.FromSeconds(1), l => ClipCommands.IntConvar([l], ClipCommands.XrayConvar) is not null, ct),
 				ClipCommands.XrayConvar);
-			asPlayer = true;
-			foreach (var command in ClipCommands.AsPlayer(request.PlayerSteamId))
+			looked = true;
+			foreach (var command in ClipCommands.Look(request.Look, request.PlayerSteamId))
 				await console.SendAsync(command, ct);
 
 			// Wait paused a second ahead, so following the player settles before the first frame (CS2 can ignore
@@ -392,7 +396,7 @@ public sealed class Cs2Launcher(RecordingTools tools, ILogger<Cs2Launcher> logge
 							await console.SendAsync(command, CancellationToken.None);
 					}
 
-					if (asPlayer)
+					if (looked)
 					{
 						foreach (var command in ClipCommands.AfterClip(xray))
 							await console.SendAsync(command, CancellationToken.None);

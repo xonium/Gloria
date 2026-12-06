@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:Gloria.ViewModels"
+             x:Class="Gloria.Pages.ClipOptionsPage"
+             x:DataType="vm:ClipOptionsViewModel"
+             BackgroundColor="#B30f1012"
+             Title="Record clip">
+
+    <Grid>
+        <Border Style="{StaticResource Card}" WidthRequest="580" HorizontalOptions="Center" VerticalOptions="Center" Padding="24">
+            <VerticalStackLayout Spacing="16">
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Record clip" Style="{StaticResource H2}" SemanticProperties.HeadingLevel="Level2" />
+                    <Label Text="Choose what is on screen in the clip. It is recorded in CS2, first person on the player." Style="{StaticResource Sub}" />
+                </VerticalStackLayout>
+
+                <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Options}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ClipLookOption">
+                            <Border Style="{StaticResource InnerCard}" Stroke="{Binding Stroke}" StrokeThickness="1" Padding="12,8,14,10">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding SelectCommand}" />
+                                </Border.GestureRecognizers>
+                                <VerticalStackLayout Spacing="0">
+                                    <RadioButton Content="{Binding Title}" GroupName="clip-look" IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                 FontFamily="OpenSansSemibold" FontSize="15" MinimumHeightRequest="32"
+                                                 SemanticProperties.Description="{Binding Title}" />
+                                    <Label Text="{Binding Description}" Style="{StaticResource Sub}" FontSize="13" Margin="32,0,0,0" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+
+                <HorizontalStackLayout Spacing="10" HorizontalOptions="End">
+                    <Button Text="Cancel" Style="{StaticResource GhostButton}" Command="{Binding CancelCommand}"
+                            SemanticProperties.Description="Cancel recording" />
+                    <Button Text="Accept" Style="{StaticResource PrimaryButton}" Command="{Binding AcceptCommand}"
+                            SemanticProperties.Description="Accept clip options" />
+                </HorizontalStackLayout>
+            </VerticalStackLayout>
+        </Border>
+    </Grid>
+</ContentPage>

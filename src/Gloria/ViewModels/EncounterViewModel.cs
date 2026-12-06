@@ -201,7 +201,7 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 	private bool _hasTrace;
 	private bool _hasBullets;
 
-	public EncounterViewModel(GloriaReadModel readModel, DuelOutcomes outcomes, CorrectionStore corrections, UserModelTraining training, GameArt art, Cs2Launcher cs2)
+	public EncounterViewModel(GloriaReadModel readModel, DuelOutcomes outcomes, CorrectionStore corrections, UserModelTraining training, GameArt art, Cs2Launcher cs2, ClipOptionsDialog clipOptions)
 	{
 		_readModel = readModel;
 		_art = art;
@@ -210,7 +210,7 @@ public sealed class EncounterViewModel : ObservableObject, IQueryAttributable
 		Training = training;
 		Watch = new WatchInGame(cs2, WatchRequest);
 		Scenario = new ScenarioInGame(cs2, ScenarioAsync);
-		Clip = new RecordClipInGame(cs2, ClipRequest);
+		Clip = new RecordClipInGame(cs2, clipOptions, ClipRequest);
 		RetrainCommand = new Command(async () => await Training.RetrainAsync());
 		PlayCommand = new Command(TogglePlay);
 		StepBackCommand = new Command(() => Step(-1));

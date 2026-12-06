@@ -11,6 +11,7 @@ namespace Gloria.Services;
 /// <item>GLORIA_RECORD records the scene named by GLORIA_RECORD_SCENE (replay, overview or compare) as frames into that
 /// folder, then quits; see <see cref="DevRecorder"/>.</item>
 /// <item>GLORIA_THROW throws an exception with that message on the UI thread, as a failing page query would.</item>
+/// <item>GLORIA_CLIP_OPTIONS=1 opens the clip options of Record clip over the start screen; a capture then shows them.</item>
 /// </list>
 /// Combine with GLORIA_DATA_DIR to run against a scratch database.
 /// </summary>
@@ -52,6 +53,11 @@ public static class DevHooks
 			});
 		}
 
+		// Not awaited: the options wait for a choice, and the capture below should see them open.
+		if (Environment.GetEnvironmentVariable("GLORIA_CLIP_OPTIONS") is { Length: > 0 }
+			&& shell.Handler?.MauiContext?.Services.GetService<ClipOptionsDialog>() is { } clipOptions)
+			_ = clipOptions.AskAsync();
+
 		if (Environment.GetEnvironmentVariable("GLORIA_CAPTURE") is not { Length: > 0 } path)
 			return;
 
@@ -69,8 +75,8 @@ public static class DevHooks
 			await Task.Delay(500);
 		}
 
-		VisualElement target = Environment.GetEnvironmentVariable("GLORIA_CAPTURE_SHELL") is { Length: > 0 } || shell.CurrentPage is null
-			? shell
+		VisualElement target = shell.Navigation.ModalStack.LastOrDefault() is { } modal ? modal
+			: Environment.GetEnvironmentVariable("GLORIA_CAPTURE_SHELL") is { Length: > 0 } || shell.CurrentPage is null ? shell
 			: shell.CurrentPage;
 		if (await target.CaptureAsync() is { } shot)
 		{

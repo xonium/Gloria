@@ -126,13 +126,13 @@ public sealed class RoundReplayViewModel : ObservableObject
 	private string _ctTitle = "CT";
 	private string _tTitle = "T";
 
-	public RoundReplayViewModel(GloriaReadModel readModel, GameArt art, Cs2Launcher cs2)
+	public RoundReplayViewModel(GloriaReadModel readModel, GameArt art, Cs2Launcher cs2, ClipOptionsDialog clipOptions)
 	{
 		_readModel = readModel;
 		_art = art;
 		Watch = new WatchInGame(cs2, WatchRequest);
 		Scenario = new ScenarioInGame(cs2, () => Task.FromResult(ScenarioNow()));
-		Clip = new RecordClipInGame(cs2, ClipRequest);
+		Clip = new RecordClipInGame(cs2, clipOptions, ClipRequest);
 		_playback = new PlaybackClock(Advance);
 		_playback.RunningChanged += running => IsPlaying = running;
 		PlayCommand = new Command(TogglePlay);

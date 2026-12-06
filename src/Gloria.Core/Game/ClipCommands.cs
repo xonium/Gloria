@@ -58,26 +58,28 @@ public static partial class ClipCommands
     ];
 
     /// <summary>
-    /// The screen a player has, as far as a demo allows: only the crosshair and the kill feed
-    /// (<c>cl_draw_only_deathnotices</c>), no outlines of opponents through walls, and the followed player's kills and
-    /// deaths highlighted in the feed as the game highlights your own (HLAE's <c>mirv_deathmsg localPlayer</c>). A demo
-    /// only has the spectator's HUD, so the rest of it is left out rather than shown. All of it works mid-demo.
+    /// The commands for <paramref name="look"/>. Every look hides the spectator key hints and highlights the followed
+    /// player's kills and deaths in the kill feed as the game highlights your own (HLAE's <c>mirv_deathmsg
+    /// localPlayer</c>). All of them work mid-demo; <c>cl_drawhud</c> needs <c>sv_cheats 1</c>, which
+    /// <see cref="Setup"/> sends first.
     /// </summary>
-    public static IReadOnlyList<string> AsPlayer(ulong? steamId) =>
+    public static IReadOnlyList<string> Look(ClipLook look, ulong? steamId) =>
     [
-        $"{XrayConvar} 0",
+        $"{XrayConvar} {(look == ClipLook.SpectatorHudXray ? 1 : 0)}",
+        $"cl_drawhud {(look == ClipLook.Clean ? 0 : 1)}",
+        $"cl_draw_only_deathnotices {(look == ClipLook.Minimal ? 1 : 0)}",
         "cl_spec_show_bindings 0",
-        "cl_draw_only_deathnotices 1",
         "mirv_deathmsg clear",
         steamId is { } id ? $"mirv_deathmsg localPlayer x{id.ToString(CultureInfo.InvariantCulture)}" : "mirv_deathmsg localPlayer default",
     ];
 
     /// <summary>
-    /// Puts back what <see cref="AsPlayer"/> changed, so watching a demo afterwards has its HUD; the x-ray setting is the
+    /// Puts back what <see cref="Look"/> changed, so watching a demo afterwards has its HUD; the x-ray setting is the
     /// user's archived value.
     /// </summary>
     public static IReadOnlyList<string> AfterClip(int? xray) =>
     [
+        "cl_drawhud 1",
         "cl_draw_only_deathnotices 0",
         "cl_spec_show_bindings 1",
         "mirv_deathmsg localPlayer default",
@@ -185,4 +187,20 @@ public static partial class ClipCommands
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
+}
+
+/// <summary>What is on screen in a clip, besides the game. A demo only has the spectator's HUD, not the player's.</summary>
+public enum ClipLook
+{
+    /// <summary>Only the crosshair and the kill feed (<c>cl_draw_only_deathnotices 1</c>).</summary>
+    Minimal,
+
+    /// <summary>Nothing but the game and the gun: no crosshair, no kill feed, no HUD (<c>cl_drawhud 0</c>).</summary>
+    Clean,
+
+    /// <summary>The spectator's HUD of a demo, without outlines of players through walls.</summary>
+    SpectatorHud,
+
+    /// <summary>The spectator's HUD with outlines and names of every player through walls, as CS2 shows a demo.</summary>
+    SpectatorHudXray,
 }

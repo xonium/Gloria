@@ -60,19 +60,33 @@ public class ClipCommandsTests
     }
 
     [Fact]
-    public void AsPlayer_ShowsOnlyTheCrosshairAndKillFeed_WithThePlayerHighlighted()
+    public void Look_Minimal_ShowsOnlyTheCrosshairAndKillFeed_WithThePlayerHighlighted()
     {
-        var commands = ClipCommands.AsPlayer(76561197980894565);
+        var commands = ClipCommands.Look(ClipLook.Minimal, 76561197980894565);
         Assert.Contains("cl_draw_only_deathnotices 1", commands);
+        Assert.Contains("cl_drawhud 1", commands);
         Assert.Contains("spec_show_xray 0", commands);
         Assert.Contains("mirv_deathmsg localPlayer x76561197980894565", commands);
-        Assert.Contains("mirv_deathmsg localPlayer default", ClipCommands.AsPlayer(null));
+        Assert.Contains("mirv_deathmsg localPlayer default", ClipCommands.Look(ClipLook.Minimal, null));
+    }
+
+    [Theory]
+    [InlineData(ClipLook.Clean, "cl_drawhud 0", "cl_draw_only_deathnotices 0", "spec_show_xray 0")]
+    [InlineData(ClipLook.SpectatorHud, "cl_drawhud 1", "cl_draw_only_deathnotices 0", "spec_show_xray 0")]
+    [InlineData(ClipLook.SpectatorHudXray, "cl_drawhud 1", "cl_draw_only_deathnotices 0", "spec_show_xray 1")]
+    public void Look_SetsTheHudAndXray(ClipLook look, string hud, string deathNotices, string xray)
+    {
+        var commands = ClipCommands.Look(look, null);
+        Assert.Contains(hud, commands);
+        Assert.Contains(deathNotices, commands);
+        Assert.Contains(xray, commands);
     }
 
     [Fact]
     public void AfterClip_PutsTheHudAndTheUsersXrayBack()
     {
         Assert.Contains("cl_draw_only_deathnotices 0", ClipCommands.AfterClip(1));
+        Assert.Contains("cl_drawhud 1", ClipCommands.AfterClip(1));
         Assert.Contains("spec_show_xray 1", ClipCommands.AfterClip(1));
         Assert.DoesNotContain(ClipCommands.AfterClip(null), c => c.StartsWith("spec_show_xray", StringComparison.Ordinal));
         Assert.Equal(1, ClipCommands.IntConvar(["> spec_show_xray", "  spec_show_xray = 1"], ClipCommands.XrayConvar));
