@@ -24,7 +24,8 @@ if (options is null)
           console   Send the console commands that follow to a running CS2 and print its answers;
                     a number waits that many seconds (e.g. console "map de_mirage" 20 status)
           pawns     Print every player and bot at the end of the demo that follows: position, angles,
-                    health, weapons (to check what a console command did, record a demo of it)
+                    health, weapons (to check what a console command did, record a demo of it);
+                    a number after the demo also prints them every that many ticks, with shots and hits
 
         Options:
           --demos <dir>         Demo folder (default: _demos)
@@ -66,7 +67,9 @@ try
                 await ConsoleCommand.RunAsync(options.ConsoleCommands ?? []);
                 break;
             case "pawns":
-                await PawnsCommand.RunAsync(options.ConsoleCommands is [var demo, ..] ? Path.GetFullPath(demo) : "");
+                await PawnsCommand.RunAsync(
+                    options.ConsoleCommands is [var demo, ..] ? Path.GetFullPath(demo) : "",
+                    options.ConsoleCommands is [_, var every, ..] && int.TryParse(every, out var ticks) && ticks > 0 ? ticks : null);
                 break;
         }
     }
