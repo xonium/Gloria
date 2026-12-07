@@ -26,8 +26,14 @@ Also there: `mp_damage_headshot_only`, `mp_damage_scale_{t,ct}_{head,body}`, `sv
 3. **A behavior tree holds and shoots.** `mp_bot_ai_bt "scripts/ai/gloria/bt_hold.kv3"`, set before `bot_add`, with
    a tree that is CS2's deathmatch tree minus buying, investigating, hunting and `action_combat_positioning` (the
    node that strafes in a fight): the bot stayed exactly on its spot through three kills of the player, turning,
-   aiming and spraying (mostly stomach and chest at that range). The tree is a loose text KV3 file under
-   `game/csgo/scripts/ai/`, which CS2 reads besides its VPKs; `mp_bot_ai_bt_clear_cache` reloads it. The game ships
+   aiming and spraying (mostly stomach and chest at that range). The tree is a text KV3 file. It doesn't have to be
+   in the CS2 install: `mp_bot_ai_bt` takes an absolute path (forward slashes, spaces allowed, in quotes), and so do
+   the tree's `config` and its `subtree` `file`s. That was checked by effect: from an outside folder, a tree held
+   the bot after its kill, a vision module with a 100-unit range kept it from ever firing, and a config with 3 s
+   reactions delayed its first shot by 2.9 s. A path that doesn't exist falls back to the C++ AI (the bot walks
+   off), with no error in the console. A bot keeps its tree after `mp_bot_ai_bt` is set back to `""`, so it can
+   be cleared once the bots are added, and later bot games in the same session aren't affected.
+   `mp_bot_ai_bt_clear_cache` reloads changed files. The game ships
    trees for deathmatch, armsrace, retakes, rush and practice (`scripts/ai/*/bt_default.kv3`) and modules in
    `scripts/ai/modules/`; none of them holds a spot. A copy of the test tree is in `artifacts/bt/gloria/`
    (not committed).
@@ -47,10 +53,10 @@ Also there: `mp_damage_headshot_only`, `mp_damage_scale_{t,ct}_{head,body}`, `sv
 ## What that allows in the modal
 
 - **Stand still** (today): `bot_stop 1`.
-- **Hold and shoot**: our behavior tree plus `bot_stop 0` once everyone is placed. It needs Gloria to write two or
-  three small KV3 files into the CS2 install (`game/csgo/scripts/ai/gloria/`), which Steam's file check leaves
-  alone. Difficulty would be our own config, so the modal could offer a reaction time in plain terms rather than
-  CS2's level names.
+- **Hold and shoot**: our behavior tree plus `bot_stop 0` once everyone is placed. The three KV3 files (tree,
+  vision, config) can live in Gloria's data folder; nothing is written to the CS2 install. Set `mp_bot_ai_bt` to
+  the tree before adding the bots and back to `""` after. Difficulty would be our own config, so the modal could
+  offer a reaction time in plain terms rather than CS2's level names.
 - **Play freely**: `bot_stop 0` with the C++ AI: they fight from their spots, then roam. No files needed.
 - **Difficulty**: `bot_difficulty` for Play freely; our config's levels for Hold and shoot.
 - Cheap toggles that exist (not measured here): `mp_damage_headshot_only 1`, `bot_crouch 1`,
