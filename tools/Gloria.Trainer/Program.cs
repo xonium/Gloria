@@ -26,6 +26,10 @@ if (options is null)
           pawns     Print every player and bot at the end of the demo that follows: position, angles,
                     health, weapons (to check what a console command did, record a demo of it);
                     a number after the demo also prints them every that many ticks, with shots and hits
+          tactic    Tactics builder spike (docs/tactics-builder.md). With a demo and a round, cuts a tactic
+                    recording (JSON) from that round's freeze end: tactic <demo> <round> [t|ct] [seconds]
+                    [--out file]. Given a recording first, scores a round against it:
+                    tactic <recording.json> <demo> <round>
 
         Options:
           --demos <dir>         Demo folder (default: _demos)
@@ -65,6 +69,9 @@ try
                 break;
             case "console":
                 await ConsoleCommand.RunAsync(options.ConsoleCommands ?? []);
+                break;
+            case "tactic":
+                await TacticCommand.RunAsync(options.ConsoleCommands ?? []);
                 break;
             case "pawns":
                 await PawnsCommand.RunAsync(
