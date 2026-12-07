@@ -15,9 +15,9 @@
                     <Label Text="Choose what is on screen in the clip. It is recorded in CS2, first person on the player." Style="{StaticResource Sub}" />
                 </VerticalStackLayout>
 
-                <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Options}">
+                <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Looks.Options}">
                     <BindableLayout.ItemTemplate>
-                        <DataTemplate x:DataType="vm:ClipLookOption">
+                        <DataTemplate x:DataType="vm:RadioOption">
                             <Border Style="{StaticResource InnerCard}" Stroke="{Binding Stroke}" StrokeThickness="1" Padding="12,8,14,10">
                                 <Border.GestureRecognizers>
                                     <TapGestureRecognizer Command="{Binding SelectCommand}" />

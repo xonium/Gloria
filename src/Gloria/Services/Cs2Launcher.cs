@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using Gloria.Core.Game;
+using Gloria.Data;
 using Microsoft.Extensions.Logging;
 
 namespace Gloria.Services;
@@ -121,8 +122,9 @@ public sealed class Cs2Launcher(RecordingTools tools, ILogger<Cs2Launcher> logge
 	/// Sets up the scenario on a local practice server: loads the map unless CS2 is already on it, then puts the
 	/// player and the opponents in place. Returns what happened, for the status line.
 	/// </summary>
+	/// <param name="bots">What the opponents do once everyone is in place, from the scenario options.</param>
 	/// <param name="confirmLeaveGame">Asked when CS2 is in a game that loading the map would leave.</param>
-	public async Task<string> PlayScenarioAsync(Scenario scenario, IProgress<string> progress, Func<Task<bool>> confirmLeaveGame)
+	public async Task<string> PlayScenarioAsync(Scenario scenario, ScenarioBots bots, IProgress<string> progress, Func<Task<bool>> confirmLeaveGame)
 	{
 		var cts = new CancellationTokenSource();
 		Interlocked.Exchange(ref _current, cts)?.Cancel();
@@ -168,6 +170,9 @@ public sealed class Cs2Launcher(RecordingTools tools, ILogger<Cs2Launcher> logge
 				return "Couldn't find your player in CS2. Pick a team there, then try again.";
 
 			var mine = pawns.Single();
+			foreach (var command in ScenarioCommands.BeforeBots(bots, bots.Behavior == BotBehavior.HoldAndShoot ? WriteBotFiles(bots.Difficulty) : null))
+				await console.SendAsync(command, ct);
+
 			var placed = 0;
 			foreach (var bot in scenario.Opponents)
 			{
@@ -195,7 +200,7 @@ public sealed class Cs2Launcher(RecordingTools tools, ILogger<Cs2Launcher> logge
 
 			if (scenario.Opponents.Count > 0)
 			{
-				foreach (var command in ScenarioCommands.ResetDefaults(scenario.Opponents[0].Team))
+				foreach (var command in ScenarioCommands.ResetDefaults(scenario.Opponents[0].Team).Concat(ScenarioCommands.AfterBots()))
 					await console.SendAsync(command, ct);
 			}
 
@@ -221,12 +226,25 @@ public sealed class Cs2Launcher(RecordingTools tools, ILogger<Cs2Launcher> logge
 			if (noclip.Any(ScenarioCommands.IsNoclipOn))
 				await console.SendAsync(ScenarioCommands.ToggleNoclip, ct);
 
+			// Last, so no bot reacts while the others are placed or the smokes are thrown.
+			if (scenario.Opponents.Count > 0)
+			{
+				foreach (var command in ScenarioCommands.Release(bots, scenario.Opponents[0].Team))
+					await console.SendAsync(command, ct);
+			}
+
 			BringToFront();
 			var opponents = placed == 1 ? "1 opponent" : $"{placed} opponents";
 			var smokes = scenario.Smokes.Count switch { 0 => "", 1 => " and 1 smoke", var n => $" and {n} smokes" };
+			var what = bots.Behavior switch
+			{
+				BotBehavior.HoldAndShoot => "The opponents hold their spots and shoot back, after about 1.5 s",
+				BotBehavior.PlayFreely => "The opponents fight back, after about 1.5 s, and move freely",
+				_ => "The opponents stand still",
+			};
 			return placed < scenario.Opponents.Count
 				? $"In CS2 on {scenario.Map}, but only {opponents} of {scenario.Opponents.Count} could be placed."
-				: $"In CS2 on {scenario.Map} with {opponents}{smokes} in place. The opponents stand still; press again to reset.";
+				: $"In CS2 on {scenario.Map} with {opponents}{smokes} in place. {what}; press again to reset.";
 		}
 		catch (OperationCanceledException) when (ct.IsCancellationRequested)
 		{
@@ -566,6 +584,19 @@ public sealed class Cs2Launcher(RecordingTools tools, ILogger<Cs2Launcher> logge
 
 	private static async Task<IReadOnlySet<int>> PawnsAsync(VConsoleClient console, CancellationToken ct) =>
 		ScenarioCommands.Pawns(await console.QueryAsync(ScenarioCommands.FindPawns, TimeSpan.FromSeconds(2), ScenarioCommands.IsFindEnd, ct));
+
+	/// <summary>
+	/// Writes the behavior tree that makes bots hold and shoot into the data folder, with the difficulty's config, and
+	/// returns the tree's path. CS2 reads it from there by absolute path; nothing goes into the game's folder.
+	/// </summary>
+	private static string WriteBotFiles(BotDifficulty difficulty)
+	{
+		var folder = Path.Combine(DatabaseLocation.DataDirectory, "bots");
+		Directory.CreateDirectory(folder);
+		foreach (var (name, content) in BotBehaviorFiles.For(folder, difficulty))
+			File.WriteAllText(Path.Combine(folder, name), content);
+		return Path.Combine(folder, BotBehaviorFiles.TreeFile);
+	}
 
 	/// <summary>Starts CS2 if it isn't running, connects to its console and waits for the menu.</summary>
 	/// <returns>The console, or null with what went wrong; and whether CS2 was started here.</returns>

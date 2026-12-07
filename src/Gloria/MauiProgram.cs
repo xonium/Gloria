@@ -82,6 +82,7 @@ public static class MauiProgram
 		builder.Services.AddSingleton<GameArt>();
 		builder.Services.AddSingleton<RecordingTools>();
 		builder.Services.AddSingleton<ClipOptionsDialog>();
+		builder.Services.AddSingleton<ScenarioOptionsDialog>();
 		builder.Services.AddSingleton<Cs2Launcher>();
 		builder.Services.AddSingleton<ReferencePlayers>();
 		builder.Services.AddSingleton<UpdateService>();

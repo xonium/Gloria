@@ -11,7 +11,8 @@ namespace Gloria.Services;
 /// <item>GLORIA_RECORD records the scene named by GLORIA_RECORD_SCENE (replay, overview or compare) as frames into that
 /// folder, then quits; see <see cref="DevRecorder"/>.</item>
 /// <item>GLORIA_THROW throws an exception with that message on the UI thread, as a failing page query would.</item>
-/// <item>GLORIA_CLIP_OPTIONS=1 opens the clip options of Record clip over the start screen; a capture then shows them.</item>
+/// <item>GLORIA_CLIP_OPTIONS=1 opens the clip options of Record clip over the start screen; a capture then shows them.
+/// GLORIA_SCENARIO_OPTIONS=1 does the same for the scenario options of Replay scenario.</item>
 /// </list>
 /// Combine with GLORIA_DATA_DIR to run against a scratch database.
 /// </summary>
@@ -57,6 +58,9 @@ public static class DevHooks
 		if (Environment.GetEnvironmentVariable("GLORIA_CLIP_OPTIONS") is { Length: > 0 }
 			&& shell.Handler?.MauiContext?.Services.GetService<ClipOptionsDialog>() is { } clipOptions)
 			_ = clipOptions.AskAsync();
+		else if (Environment.GetEnvironmentVariable("GLORIA_SCENARIO_OPTIONS") is { Length: > 0 }
+			&& shell.Handler?.MauiContext?.Services.GetService<ScenarioOptionsDialog>() is { } scenarioOptions)
+			_ = scenarioOptions.AskAsync();
 
 		if (Environment.GetEnvironmentVariable("GLORIA_CAPTURE") is not { Length: > 0 } path)
 			return;

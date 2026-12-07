@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:Gloria.ViewModels"
+             x:Class="Gloria.Pages.ScenarioOptionsPage"
+             x:DataType="vm:ScenarioOptionsViewModel"
+             BackgroundColor="#B30f1012"
+             Title="Replay scenario">
+
+    <Grid>
+        <Border Style="{StaticResource Card}" WidthRequest="580" HorizontalOptions="Center" VerticalOptions="Center" Padding="24">
+            <VerticalStackLayout Spacing="16">
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Replay scenario" Style="{StaticResource H2}" SemanticProperties.HeadingLevel="Level2" />
+                    <Label Text="Choose what the opponents do. They are bots in CS2, placed where the opponents stood at this moment." Style="{StaticResource Sub}" />
+                </VerticalStackLayout>
+
+                <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Behaviors.Options}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:RadioOption">
+                            <Border Style="{StaticResource InnerCard}" Stroke="{Binding Stroke}" StrokeThickness="1" Padding="12,8,14,10">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding SelectCommand}" />
+                                </Border.GestureRecognizers>
+                                <VerticalStackLayout Spacing="0">
+                                    <RadioButton Content="{Binding Title}" GroupName="scenario-behavior" IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                 FontFamily="OpenSansSemibold" FontSize="15" MinimumHeightRequest="32"
+                                                 SemanticProperties.Description="{Binding Title}" />
+                                    <Label Text="{Binding Description}" Style="{StaticResource Sub}" FontSize="13" Margin="32,0,0,0" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+
+                <VerticalStackLayout Spacing="8" IsVisible="{Binding FightBack}">
+                    <Label Text="Difficulty" FontFamily="OpenSansSemibold" FontSize="15" />
+                    <!-- Four cards across the card's 532 units of content, 8 apart. -->
+                    <HorizontalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Difficulties.Options}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:RadioOption">
+                                <Border Style="{StaticResource InnerCard}" Stroke="{Binding Stroke}" StrokeThickness="1" Padding="8,4,8,4" WidthRequest="127">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding SelectCommand}" />
+                                    </Border.GestureRecognizers>
+                                    <RadioButton Content="{Binding Title}" GroupName="scenario-difficulty" IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                 FontFamily="OpenSansSemibold" FontSize="14" MinimumHeightRequest="30"
+                                                 SemanticProperties.Description="{Binding Title}" />
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </HorizontalStackLayout>
+                    <Label Text="{Binding DifficultyNote}" Style="{StaticResource Sub}" FontSize="13" />
+                </VerticalStackLayout>
+
+                <HorizontalStackLayout Spacing="10" HorizontalOptions="End">
+                    <Button Text="Cancel" Style="{StaticResource GhostButton}" Command="{Binding CancelCommand}"
+                            SemanticProperties.Description="Cancel scenario" />
+                    <Button Text="Accept" Style="{StaticResource PrimaryButton}" Command="{Binding AcceptCommand}"
+                            SemanticProperties.Description="Accept scenario options" />
+                </HorizontalStackLayout>
+            </VerticalStackLayout>
+        </Border>
+    </Grid>
+</ContentPage>

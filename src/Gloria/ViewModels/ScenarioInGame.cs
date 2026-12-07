@@ -6,20 +6,23 @@ namespace Gloria.ViewModels;
 
 /// <summary>
 /// The "Replay scenario" button, beside <see cref="WatchInGame"/> on the Encounter page and the Match page's replay:
-/// puts the moment on a practice server in CS2, with bots where the opponents stood. Its status goes to the same line.
+/// puts the moment on a practice server in CS2, with bots where the opponents stood, doing what was chosen in the
+/// scenario options (<see cref="ScenarioOptionsDialog"/>). Its status goes to the same line.
 /// </summary>
 public sealed class ScenarioInGame : ObservableObject
 {
 	private readonly Cs2Launcher _launcher;
+	private readonly ScenarioOptionsDialog _options;
 	private readonly Func<Task<Scenario?>> _scenario;
 	private bool _available;
 	private string _status = "";
 	private bool _isBusy;
 
 	/// <param name="scenario">The moment to set up now, or null when the player isn't alive in it.</param>
-	public ScenarioInGame(Cs2Launcher launcher, Func<Task<Scenario?>> scenario)
+	public ScenarioInGame(Cs2Launcher launcher, ScenarioOptionsDialog options, Func<Task<Scenario?>> scenario)
 	{
 		_launcher = launcher;
+		_options = options;
 		_scenario = scenario;
 		PlayCommand = new Command(async () => await PlayAsync());
 	}
@@ -31,7 +34,7 @@ public sealed class ScenarioInGame : ObservableObject
 	/// <summary>Why the button is off, or what it does.</summary>
 	public string Hint => !_launcher.IsInstalled ? "CS2 isn't installed in a Steam library."
 		: !_available ? "This demo was imported before round replays. Re-analyze it to get its scenarios."
-		: "Starts a practice round in CS2 on this map, with you and the opponents where you stood at this moment, facing as they did, and the smokes that were up. The opponents stand still.";
+		: "Starts a practice round in CS2 on this map, with you and the opponents where you stood at this moment, facing as they did, and the smokes that were up. You choose first whether the opponents stand still or fight back.";
 
 	public string ButtonText => _isBusy ? "Setting up in CS2…" : "Replay scenario";
 
@@ -63,8 +66,12 @@ public sealed class ScenarioInGame : ObservableObject
 				return;
 			}
 
+			// What the opponents do is chosen first; cancelling there sets up nothing.
+			if (await _options.AskAsync() is not { } bots)
+				return;
+
 			var progress = new Progress<string>(s => Status = s);
-			var result = await _launcher.PlayScenarioAsync(scenario, progress, ConfirmLeaveGameAsync);
+			var result = await _launcher.PlayScenarioAsync(scenario, bots, progress, ConfirmLeaveGameAsync);
 			if (result.Length > 0)
 				Status = result;
 		}

@@ -68,3 +68,20 @@ duel. Keeping the player out of sight (under the map) while released bots wake u
 untried: other placements of the release, other tree nodes for vision (`sensor_shape_*`), and the C++ AI's own
 reaction (the free bot of finding 1 was not timed from a marker). Short of that, the status line can say so, or
 the scenario can start with a countdown.
+
+## Built
+
+The scenario options modal offers Stand still, Hold and shoot and Play freely, with a difficulty (Easy, Normal,
+Hard, Expert) when the bots fight back. Hold and shoot writes three files to `<data folder>\bots\`
+(`Core/Game/BotBehaviorFiles`): the tree, the vision module (4000 units) and a config whose nine levels all carry
+the chosen difficulty, copied from CS2's fair, normal, very_hard and elite. `mp_bot_ai_bt` points at them while the
+bots are added and is cleared after. Play freely sets `bot_difficulty` and leaves the tree empty. Either way the
+bots stay under `bot_stop 1` until everyone is placed and the smokes are thrown, then
+`mp_respawn_on_death_<their side> 0` and `bot_stop 0` let them go. Checked through the app (Replay scenario,
+Accept, CS2 started cold) with four opponents and two smokes on Mirage: the bots held and the player was killed and
+respawned at CT spawn. With the generated Hard files, one bot held its spot, killed the player and stayed dead
+after `bot_kill`.
+
+Once, a CS2 that had run for an hour of these tests stopped responding right after a scenario was set up (window
+not responding, no CPU use, no dump). It didn't happen again after a restart with the same scenario. Its cause
+isn't known.

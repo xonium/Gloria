@@ -83,6 +83,36 @@ public static partial class ScenarioCommands
 
     public static bool IsRestarted(string line) => line.StartsWith("BeginMatch", StringComparison.Ordinal);
 
+    /// <summary>
+    /// Sent before the bots are added, which is when a bot takes its behavior and difficulty: Gloria's behavior tree
+    /// (<paramref name="treeFile"/>, from <see cref="BotBehaviorFiles"/>) to hold and shoot, CS2's own bots otherwise.
+    /// </summary>
+    public static IReadOnlyList<string> BeforeBots(ScenarioBots bots, string? treeFile) => bots.Behavior switch
+    {
+        BotBehavior.HoldAndShoot when treeFile is not null =>
+            ["mp_bot_ai_bt_clear_cache", $"mp_bot_ai_bt \"{BotBehaviorFiles.GamePath(treeFile)}\""],
+        _ =>
+            [
+                "mp_bot_ai_bt \"\"",
+                "sv_auto_adjust_bot_difficulty 0",
+                $"bot_difficulty {N((int)bots.Difficulty)}",
+            ],
+    };
+
+    /// <summary>
+    /// Sent once the bots are added: a bot keeps its tree, so the convar goes back to CS2's own bots and a bot game
+    /// started later in the same session isn't affected.
+    /// </summary>
+    public static IReadOnlyList<string> AfterBots() => ["mp_bot_ai_bt \"\""];
+
+    /// <summary>
+    /// Sent last, once everyone is in place: lets the bots fight. An opponent who is killed stays dead, rather than
+    /// coming back at their spawn. Standing still sends nothing, so the bots stay under <c>bot_stop 1</c>.
+    /// </summary>
+    public static IReadOnlyList<string> Release(ScenarioBots bots, Team opponents) => bots.FightBack
+        ? [$"mp_respawn_on_death_{TeamLetter(opponents)} 0", "bot_stop 0"]
+        : [];
+
     /// <summary>Adds one bot on the opponent's side, holding its gun and facing its way.</summary>
     public static IReadOnlyList<string> AddBot(ScenarioPlayer bot)
     {
