@@ -92,6 +92,8 @@ public sealed class MatchViewModel(GloriaReadModel readModel, ProfileState profi
 	private TimeSpan? _editTime;
 	private RoundCell? _selected;
 	private int _loads;
+	// A kill to start the replay at, from Off angles: its round and demo tick.
+	private (int Round, int Tick)? _startTick;
 	private string _title = "";
 	private string _score = "";
 	private string _result = "";
@@ -171,8 +173,13 @@ public sealed class MatchViewModel(GloriaReadModel readModel, ProfileState profi
 
 	public async void ApplyQueryAttributes(IDictionary<string, object> query)
 	{
-		if (query.TryGetValue("demo", out var value) && int.TryParse(value?.ToString(), out var demoId))
-			await LoadAsync(demoId);
+		if (!query.TryGetValue("demo", out var value) || !int.TryParse(value?.ToString(), out var demoId))
+			return;
+
+		// Off angles opens a kill: its round, with the replay just before it.
+		int? round = query.TryGetValue("round", out var r) && int.TryParse(r?.ToString(), out var n) ? n : null;
+		_startTick = round is not null && query.TryGetValue("tick", out var t) && int.TryParse(t?.ToString(), out var tick) ? (round.Value, tick) : null;
+		await LoadAsync(demoId, round);
 	}
 
 	private void StartEditingDate()
@@ -290,6 +297,10 @@ public sealed class MatchViewModel(GloriaReadModel readModel, ProfileState profi
 			: $"Round {cell.Round.Number} · {cell.Side} side · {(cell.Round.Won switch { true => "won", false => "lost", _ => "result unknown" })}";
 		RoundTitle = summary is null ? $"All encounters · {Encounters.Count}" : $"{summary} · {Encounters.Count} encounters";
 		if (cell is not null && _detail is { } d)
-			_ = Replay.LoadAsync(d.Summary.DemoId, cell.Round.Number, summary!, profiles.SteamId);
+		{
+			int? startTick = _startTick is { } start && start.Round == cell.Round.Number ? start.Tick : null;
+			_startTick = null;
+			_ = Replay.LoadAsync(d.Summary.DemoId, cell.Round.Number, summary!, profiles.SteamId, startTick);
+		}
 	}
 }

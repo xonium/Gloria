@@ -13,7 +13,7 @@ namespace Gloria.Data.Queries;
 /// viewed, so one profile never sees another player's encounters.
 /// </summary>
 /// <param name="currentAnalysisVersion">Demos analyzed by another version are reported as older and left out of trends.</param>
-public sealed class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory, string currentAnalysisVersion)
+public sealed partial class GloriaReadModel(IDbContextFactory<GloriaDbContext> dbFactory, string currentAnalysisVersion)
 {
     public async Task<int> DemoCountAsync(CancellationToken ct = default)
     {

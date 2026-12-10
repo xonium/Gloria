@@ -242,12 +242,21 @@ public sealed class RoundReplayViewModel : ObservableObject
 		: null;
 
 	/// <param name="title">"Round 4 · CT side · won".</param>
-	public async Task LoadAsync(int demoId, int roundNumber, string title, ulong viewedSteamId)
+	/// <param name="startTick">A demo tick to start at (a little before it), instead of the freeze end.</param>
+	public async Task LoadAsync(int demoId, int roundNumber, string title, ulong viewedSteamId, int? startTick = null)
 	{
 		Title = $"Replay · {title}";
 		// The match reloads when the page reappears; keep the replay where it was.
 		if (_loaded == (demoId, roundNumber))
+		{
+			if (startTick is { } tick && _replay is { } loaded)
+			{
+				Stop();
+				Position = loaded.Seconds(tick - loaded.StartTick) - SeekLeadSeconds;
+			}
+
 			return;
+		}
 
 		var load = ++_loads;
 		Stop();
@@ -323,7 +332,9 @@ public sealed class RoundReplayViewModel : ObservableObject
 
 		MaxPosition = Math.Max(replay.Seconds(replay.LastTick - replay.StartTick), 0.1);
 		_position = -1;
-		Position = replay.Seconds(replay.FreezeEndTick - replay.StartTick);
+		Position = startTick is { } start
+			? replay.Seconds(start - replay.StartTick) - SeekLeadSeconds
+			: replay.Seconds(replay.FreezeEndTick - replay.StartTick);
 	}
 
 	private void BuildFeed(RoundReplay replay, Func<ulong?, string> name)

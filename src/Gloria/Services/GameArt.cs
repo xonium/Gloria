@@ -1,4 +1,5 @@
 using Gloria.Core.Maps;
+using Gloria.Core.OffAngles;
 using Microsoft.Maui.Graphics.Platform;
 using IImage = Microsoft.Maui.Graphics.IImage;
 
@@ -39,6 +40,7 @@ public sealed class GameArt
 {
 	private readonly Dictionary<string, MapArt?> _maps = new(StringComparer.OrdinalIgnoreCase);
 	private readonly Dictionary<string, AgentSprites?> _agents = new(StringComparer.OrdinalIgnoreCase);
+	private readonly Dictionary<string, float[]?> _masks = new(StringComparer.OrdinalIgnoreCase);
 	private IReadOnlyDictionary<string, MapProjection>? _catalog;
 
 	/// <summary>The radar of <paramref name="mapName"/>, or null when none is bundled.</summary>
@@ -67,6 +69,30 @@ public sealed class GameArt
 
 		_maps[name] = art;
 		return art;
+	}
+
+	/// <summary>
+	/// How much of each cell of a <see cref="HeatGrid.DefaultCells"/>-wide grid over the radar is map (opaque), 0 to 1,
+	/// row by row; null when there is no radar. The radars are transparent off the map.
+	/// </summary>
+	public async Task<float[]?> MaskAsync(MapArt art, bool lower)
+	{
+		var name = lower ? $"{art.Projection.Name}_lower" : art.Projection.Name;
+		if (_masks.TryGetValue(name, out var cached))
+			return cached;
+
+		float[]? mask = null;
+		try
+		{
+			mask = await LoadMaskAsync($"maps/{name}.png", HeatGrid.DefaultCells);
+		}
+		catch (Exception ex) when (ex is IOException or ArgumentException or System.Runtime.InteropServices.COMException)
+		{
+			System.Diagnostics.Debug.WriteLine($"No mask for {name}: {ex.Message}");
+		}
+
+		_masks[name] = mask;
+		return mask;
 	}
 
 	/// <summary>The agent frames of a team ("ct" or "t"), or null when none are bundled.</summary>
@@ -115,6 +141,51 @@ public sealed class GameArt
 		await using var stream = await FileSystem.OpenAppPackageFileAsync(path);
 		using var reader = new StreamReader(stream);
 		return await reader.ReadToEndAsync();
+	}
+
+	private static async Task<float[]?> LoadMaskAsync(string path, int cells)
+	{
+#if WINDOWS
+		await using var stream = await FileSystem.OpenAppPackageFileAsync(path);
+		var buffer = new MemoryStream();
+		await stream.CopyToAsync(buffer);
+		buffer.Position = 0;
+		var decoder = await Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(buffer.AsRandomAccessStream());
+		var pixels = await decoder.GetPixelDataAsync(
+			Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8,
+			Windows.Graphics.Imaging.BitmapAlphaMode.Straight,
+			new Windows.Graphics.Imaging.BitmapTransform(),
+			Windows.Graphics.Imaging.ExifOrientationMode.IgnoreExifOrientation,
+			Windows.Graphics.Imaging.ColorManagementMode.DoNotColorManage);
+		var data = pixels.DetachPixelData();
+		var width = (int)decoder.PixelWidth;
+		var height = (int)decoder.PixelHeight;
+		return await Task.Run(() =>
+		{
+			// Mostly opaque counts as map: the lower radars draw the upper level faintly.
+			const byte opaque = 128;
+			var mask = new float[cells * cells];
+			var counts = new int[cells * cells];
+			for (var y = 0; y < height; y++)
+			{
+				var cy = y * cells / height;
+				for (var x = 0; x < width; x++)
+				{
+					var cell = cy * cells + x * cells / width;
+					counts[cell]++;
+					if (data[(y * width + x) * 4 + 3] >= opaque)
+						mask[cell]++;
+				}
+			}
+
+			for (var i = 0; i < mask.Length; i++)
+				mask[i] = counts[i] == 0 ? 0 : mask[i] / counts[i];
+			return mask;
+		});
+#else
+		await Task.CompletedTask;
+		return null;
+#endif
 	}
 
 	private static async Task<IImage?> LoadImageAsync(string path)
