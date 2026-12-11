@@ -58,6 +58,14 @@ public static class RoundReplayBuilder
             .Select(b => new ReplayBomb(b.Tick, b.Action, b.PlayerSteamId, b.Position, b.Site, b.HasKit))
             .ToList();
 
+        var economy = demo.Events
+            .OfType<PlayerEconomyEvent>()
+            .Where(e => e.Tick >= round.FreezeEndTick && e.Tick <= Math.Max(last, round.EndTick))
+            .GroupBy(e => e.SteamId)
+            .Select(g => g.First())
+            .Select(e => new ReplayEconomy(e.SteamId, e.EquipmentValue, e.Money, e.Armor, e.Helmet, e.Kit))
+            .ToList();
+
         return new RoundReplay(
             demo.TickRate,
             start,
@@ -68,7 +76,11 @@ public static class RoundReplayBuilder
             players,
             kills,
             Utility(demo, start, last),
-            bomb);
+            bomb)
+        {
+            Reason = round.Reason,
+            Economy = economy,
+        };
     }
 
     private static ReplayPlayer? BuildPlayer(PlayerTimeline timeline, ulong steamId, int start, int count, int interval, int freezeEnd)
@@ -135,6 +147,9 @@ public static class RoundReplayBuilder
             .GroupBy(g => (g.Kind, g.EntityId))
             .ToDictionary(g => g.Key, g => g.Select(e => e.Tick).Order().ToList());
 
+        var throws = demo.Events.OfType<GrenadeThrowEvent>().Where(t => t.Tick >= start && t.Tick <= last).ToList();
+        var used = new bool[throws.Count];
+
         var result = new List<ReplayUtility>();
         foreach (var g in grenades.Where(g => g.Phase == GrenadePhase.Start))
         {
@@ -159,9 +174,44 @@ public static class RoundReplayBuilder
                 endTick = Math.Min(last, g.Tick + (int)(seconds * demo.TickRate));
             }
 
-            result.Add(new ReplayUtility(g.Kind, g.ThrowerSteamId, g.Position, g.Tick, endTick));
+            var thrown = ThrowOf(throws, used, g);
+            result.Add(new ReplayUtility(g.Kind, g.ThrowerSteamId, g.Position, g.Tick, endTick, thrown?.Origin, thrown?.Tick));
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// The throw a grenade went off from: the latest unused throw of its kind before it, by the same entity (smokes,
+    /// flashes, HEs and decoys go off as their projectile), or else by the same thrower (a fire burns as a new entity).
+    /// </summary>
+    private static GrenadeThrowEvent? ThrowOf(List<GrenadeThrowEvent> throws, bool[] used, GrenadeEvent g)
+    {
+        var best = -1;
+        var bestByEntity = false;
+        for (var i = 0; i < throws.Count; i++)
+        {
+            var t = throws[i];
+            if (used[i] || t.Kind != g.Kind || t.Tick > g.Tick)
+                continue;
+
+            var byEntity = t.EntityId == g.EntityId && g.Kind != GrenadeKind.Fire;
+            var byThrower = t.ThrowerSteamId is not null && t.ThrowerSteamId == g.ThrowerSteamId;
+            if (!byEntity && !byThrower)
+                continue;
+
+            // Prefer the entity match; among equals, the latest throw.
+            if (best < 0 || (byEntity && !bestByEntity) || (byEntity == bestByEntity && t.Tick >= throws[best].Tick))
+            {
+                best = i;
+                bestByEntity = byEntity;
+            }
+        }
+
+        if (best < 0)
+            return null;
+
+        used[best] = true;
+        return throws[best];
     }
 }

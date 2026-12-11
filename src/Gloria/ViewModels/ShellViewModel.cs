@@ -85,6 +85,7 @@ public sealed class ShellViewModel : ObservableObject
 			new NavItem("Compare", "compare", Go("//compare")),
 			new NavItem("Spray", "spray", Go("//spray")),
 			new NavItem("Off angles", "offangles", Go("//offangles")),
+			new NavItem("Strategies", "strategies", Go("//strategies")),
 			new NavItem("Import", "import", Go("//import")),
 			new NavItem("Player", "player", Go("//player")),
 		];

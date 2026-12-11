@@ -15,9 +15,10 @@ public sealed record TrainerOptions(
     string? Player = null,
     string? Name = null,
     string? Description = null,
-    IReadOnlyList<string>? ConsoleCommands = null)
+    IReadOnlyList<string>? ConsoleCommands = null,
+    string? Database = null)
 {
-    private static readonly string[] Known = ["extract", "train", "report", "publish", "reference", "bench", "console", "pawns", "tactic"];
+    private static readonly string[] Known = ["extract", "train", "report", "publish", "reference", "bench", "console", "pawns", "tactic", "winprob"];
 
     public string FeatureDirectory => Path.Combine(OutputDirectory, "features");
 
@@ -55,7 +56,7 @@ public sealed record TrainerOptions(
         string demos = Path.Combine(root, "_demos"), output = Path.Combine(root, "artifacts", "training");
         int parallel = 2;
         var force = false;
-        string? player = null, name = null, description = null;
+        string? player = null, name = null, description = null, database = null;
         for (var i = 1; i < args.Length; i++)
         {
             switch (args[i])
@@ -67,11 +68,12 @@ public sealed record TrainerOptions(
                 case "--player": player = args[++i]; break;
                 case "--name": name = args[++i]; break;
                 case "--description": description = args[++i]; break;
+                case "--db": database = Path.GetFullPath(args[++i]); break;
                 default: return null;
             }
         }
 
-        return new TrainerOptions(commands, root, demos, output, Math.Max(1, parallel), force, player, name, description);
+        return new TrainerOptions(commands, root, demos, output, Math.Max(1, parallel), force, player, name, description, Database: database);
     }
 
     private static string FindRepoRoot()

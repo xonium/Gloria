@@ -35,12 +35,12 @@ public sealed class SyntheticDemoBuilder
         return this;
     }
 
-    public SyntheticDemoBuilder Round(int start, int freezeEnd, int end, Team winner = Team.Terrorist)
+    public SyntheticDemoBuilder Round(int start, int freezeEnd, int end, Team winner = Team.Terrorist, int reason = 0)
     {
-        _rounds.Add(new RoundInfo(_rounds.Count + 1, start, freezeEnd, end, winner));
+        _rounds.Add(new RoundInfo(_rounds.Count + 1, start, freezeEnd, end, winner, reason));
         _events.Add(new RoundStartEvent(start));
         _events.Add(new RoundFreezeEndEvent(freezeEnd));
-        _events.Add(new RoundEndEvent(end, winner, 0));
+        _events.Add(new RoundEndEvent(end, winner, reason));
         return this;
     }
 

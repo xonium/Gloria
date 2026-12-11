@@ -28,14 +28,22 @@ public class RoundReplayCodecTests
         return new RoundReplay(64, 100, 1252, 4000, 4, count, [player, other],
             [new ReplayKill(220, player.SteamId, other.SteamId, "usp_silencer", true, new Vector3(-1598, 1290, -160))],
             [
-                new ReplayUtility(GrenadeKind.Smoke, player.SteamId, new Vector3(1, 2, 3), 150, 1558),
+                new ReplayUtility(GrenadeKind.Smoke, player.SteamId, new Vector3(1, 2, 3), 150, 1558, new Vector3(-900, 40, -100), 20),
                 new ReplayUtility(GrenadeKind.Fire, null, new Vector3(-4, 5, -6), 160, 608),
             ],
             [
                 new ReplayBomb(130, BombAction.Dropped, player.SteamId, new Vector3(10, 20, 30), null, false),
                 new ReplayBomb(190, BombAction.Planted, player.SteamId, new Vector3(11, 21, 31), 'B', false),
                 new ReplayBomb(200, BombAction.BeginDefuse, other.SteamId, null, 'B', true),
-            ]);
+            ])
+        {
+            Reason = 7,
+            Economy =
+            [
+                new ReplayEconomy(player.SteamId, 4750, 350, 100, true, false),
+                new ReplayEconomy(other.SteamId, 5200, 16000, 97, true, true),
+            ],
+        };
     }
 
     [Fact]
@@ -72,6 +80,8 @@ public class RoundReplayCodecTests
         Assert.Equal(replay.Kills, back.Kills);
         Assert.Equal(replay.Utility, back.Utility);
         Assert.Equal(replay.Bomb, back.Bomb);
+        Assert.Equal(replay.Reason, back.Reason);
+        Assert.Equal(replay.Economy, back.Economy);
     }
 
     [Theory]

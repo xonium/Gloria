@@ -146,7 +146,8 @@ public sealed class OffAngleMapDrawable : IDrawable
 		(1.00f, Color.FromArgb("#ef4444"), 0.70f),
 	];
 
-	private static Color HeatColor(float v)
+	/// <summary>The heat ramp's color for a cell, 0 to 1; shared with the Strategies map.</summary>
+	public static Color HeatColor(float v)
 	{
 		for (var i = 1; i < Ramp.Length; i++)
 		{

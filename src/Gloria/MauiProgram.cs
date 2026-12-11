@@ -77,6 +77,12 @@ public static class MauiProgram
 			services.GetRequiredService<IDbContextFactory<GloriaDbContext>>(),
 			services.GetRequiredService<DemoImporter>().AnalysisVersionKey));
 		builder.Services.AddSingleton<ImportQueue>();
+		// The Strategies page's win-probability model, trained from the stored rounds, lives next to the database.
+		builder.Services.AddSingleton(services => new WinModelTraining(
+			services.GetRequiredService<GloriaReadModel>(),
+			services.GetRequiredService<ImportQueue>(),
+			Path.Combine(DatabaseLocation.DataDirectory, "models", "winprob"),
+			services.GetRequiredService<ILogger<WinModelTraining>>()));
 		builder.Services.AddSingleton<DemoFolderWatcher>();
 		builder.Services.AddSingleton<ProfileState>();
 		builder.Services.AddSingleton<GameArt>();
@@ -99,6 +105,7 @@ public static class MauiProgram
 		builder.Services.AddSingleton<CompareViewModel>();
 		builder.Services.AddSingleton<SprayViewModel>();
 		builder.Services.AddSingleton<OffAnglesViewModel>();
+		builder.Services.AddSingleton<StrategiesViewModel>();
 		builder.Services.AddTransient<MatchViewModel>();
 		builder.Services.AddTransient<EncounterViewModel>();
 		builder.Services.AddTransient<WelcomePage>();
@@ -110,6 +117,7 @@ public static class MauiProgram
 		builder.Services.AddTransient<ComparePage>();
 		builder.Services.AddTransient<SprayPage>();
 		builder.Services.AddTransient<OffAnglesPage>();
+		builder.Services.AddTransient<StrategiesPage>();
 		builder.Services.AddTransient<MatchPage>();
 		builder.Services.AddTransient<EncounterPage>();
 

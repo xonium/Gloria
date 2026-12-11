@@ -398,13 +398,28 @@ namespace Gloria.Data.Migrations
                     b.Property<int>("Number")
                         .HasColumnType("INTEGER");
 
+                    b.Property<byte?>("CtBuy")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("CtEquipment")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("EndTick")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("FreezeEndTick")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("Reason")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("StartTick")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte?>("TBuy")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("TEquipment")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("Winner")

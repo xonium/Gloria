@@ -4,6 +4,7 @@ using Gloria.Core.Classification;
 using Gloria.Core.Encounters;
 using Gloria.Core.Ingestion;
 using Gloria.Core.Replays;
+using Gloria.Core.Strategies;
 using Gloria.Core.Sprays;
 using Gloria.Data.Corrections;
 using Gloria.Data.Entities;
@@ -201,6 +202,9 @@ public sealed class DemoImporter(
 
         foreach (var round in demo.Rounds)
         {
+            var replay = RoundReplayBuilder.Build(demo, round);
+            var tBuy = BuyTypes.Of(replay, round.Number, Team.Terrorist);
+            var ctBuy = BuyTypes.Of(replay, round.Number, Team.CounterTerrorist);
             record.Rounds.Add(new RoundRecord
             {
                 Number = round.Number,
@@ -208,7 +212,12 @@ public sealed class DemoImporter(
                 FreezeEndTick = round.FreezeEndTick,
                 EndTick = round.EndTick,
                 Winner = round.Winner,
-                Replay = new RoundReplayRecord { Data = RoundReplayCodec.Encode(RoundReplayBuilder.Build(demo, round)) },
+                Reason = round.Reason == 0 ? null : round.Reason,
+                TEquipment = tBuy?.Equipment,
+                CtEquipment = ctBuy?.Equipment,
+                TBuy = tBuy?.Buy,
+                CtBuy = ctBuy?.Buy,
+                Replay = new RoundReplayRecord { Data = RoundReplayCodec.Encode(replay) },
             });
         }
 

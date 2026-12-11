@@ -55,7 +55,13 @@ public sealed record TacticRecording(
             .Where(u => u.StartTick >= t0 && u.StartTick <= endTick && u.Thrower is not null)
             .Select(u => (Utility: u, Role: players.FindIndex(p => p.SteamId == u.Thrower)))
             .Where(x => x.Role >= 0)
-            .Select(x => new TacticUtility(x.Role, x.Utility.Kind, (x.Utility.StartTick - t0) / (float)replay.TickRate, x.Utility.Position))
+            .Select(x => new TacticUtility(
+                x.Role,
+                x.Utility.Kind,
+                (x.Utility.StartTick - t0) / (float)replay.TickRate,
+                x.Utility.Position,
+                x.Utility.ThrowOrigin,
+                x.Utility.ThrowTick is { } thrown ? (thrown - t0) / (float)replay.TickRate : null))
             .OrderBy(u => u.Seconds)
             .ToList();
 
@@ -94,4 +100,12 @@ public sealed record TacticRole(string Name, ulong SteamId, Team Team, float[] X
 /// <param name="Role">Index into <see cref="TacticRecording.Roles"/>.</param>
 /// <param name="Seconds">When it went off (a smoke bloomed, a flash or HE exploded, a fire started), after t0.</param>
 /// <param name="Position">Where it went off.</param>
-public readonly record struct TacticUtility(int Role, GrenadeKind Kind, float Seconds, Vector3 Position);
+/// <param name="Origin">Where it was thrown from, when known.</param>
+/// <param name="ThrownSeconds">When it was thrown, after t0, when known.</param>
+public readonly record struct TacticUtility(
+    int Role,
+    GrenadeKind Kind,
+    float Seconds,
+    Vector3 Position,
+    Vector3? Origin = null,
+    float? ThrownSeconds = null);

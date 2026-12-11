@@ -21,8 +21,8 @@ namespace Gloria.Core.Tests.Analysis;
 public class AnalysisFingerprintTests
 {
     // Update both together, from the failure message, after bumping the version of what you changed.
-    private const string RecordedVersions = "s4-m8-f3-l1-k1-g1-r1-t1-h1";
-    private const string RecordedFingerprint = "B4AF177F264E7F4B";
+    private const string RecordedVersions = "s4-m8-f3-l1-k1-g2-r1-t1-h1";
+    private const string RecordedFingerprint = "9CAF50371D76A1D4";
 
     [Fact]
     public void TheAnalysisOutput_ChangesOnlyTogetherWithAVersion()

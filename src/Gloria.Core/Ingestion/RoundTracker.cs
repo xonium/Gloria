@@ -33,11 +33,11 @@ public sealed class RoundTracker
         }
     }
 
-    public void End(int tick, Team winner)
+    public void End(int tick, Team winner, int reason = 0)
     {
         if (_current is { Warmup: false } c)
         {
-            _rounds.Add(new RoundInfo(_rounds.Count + 1, c.Start, c.FreezeEnd ?? c.Start, tick, winner));
+            _rounds.Add(new RoundInfo(_rounds.Count + 1, c.Start, c.FreezeEnd ?? c.Start, tick, winner, reason));
         }
 
         _current = null;

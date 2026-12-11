@@ -43,7 +43,19 @@ public readonly record struct ReplayKill(int Tick, ulong Victim, ulong? Attacker
 /// When the smoke faded or the fire went out. Equal to <paramref name="StartTick"/> for flashes and HEs, which go off
 /// at once; the viewer shows them briefly.
 /// </param>
-public readonly record struct ReplayUtility(GrenadeKind Kind, ulong? Thrower, Vector3 Position, int StartTick, int EndTick);
+/// <param name="ThrowOrigin">Where the grenade left the thrower's hand, when the throw was seen (replay version 2).</param>
+/// <param name="ThrowTick">When it was thrown.</param>
+public readonly record struct ReplayUtility(
+    GrenadeKind Kind,
+    ulong? Thrower,
+    Vector3 Position,
+    int StartTick,
+    int EndTick,
+    Vector3? ThrowOrigin = null,
+    int? ThrowTick = null);
+
+/// <summary>A player's buy in a round (see <see cref="PlayerEconomyEvent"/>).</summary>
+public readonly record struct ReplayEconomy(ulong SteamId, int EquipmentValue, int Money, int Armor, bool Helmet, bool Kit);
 
 /// <param name="Position">Where it happened; for a drop, where the bomb came to rest.</param>
 /// <param name="Site">'A' or 'B' for plants, defuses and explosions.</param>
@@ -67,7 +79,26 @@ public sealed record RoundReplay(
     IReadOnlyList<ReplayBomb> Bomb)
 {
     /// <summary>Bump when the replay's content changes; it is part of the stored analysis version key.</summary>
-    public const int Version = 1;
+    /// <remarks>2: throw origins, the players' buys and the round end reason.</remarks>
+    public const int Version = 2;
+
+    /// <summary>The game's round end reason (<see cref="RoundEndReasons"/>); 0 when unknown.</summary>
+    public int Reason { get; init; }
+
+    /// <summary>Every player's buy; empty for replays stored before version 2.</summary>
+    public IReadOnlyList<ReplayEconomy> Economy { get; init; } = [];
+
+    /// <summary>The buy of one player, if known.</summary>
+    public ReplayEconomy? EconomyOf(ulong steamId)
+    {
+        foreach (var e in Economy)
+        {
+            if (e.SteamId == steamId)
+                return e;
+        }
+
+        return null;
+    }
 
     /// <summary>4 ticks at 64 Hz: 16 samples a second, smooth enough with interpolation.</summary>
     public const int DefaultSampleInterval = 4;

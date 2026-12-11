@@ -9,11 +9,12 @@ namespace Gloria.Data.Import;
 /// <summary>
 /// Compact binary form of a <see cref="RoundReplay"/> for the database. Series are stored per player as deltas from
 /// the previous sample: positions in whole units, yaw in 1/65536 turns, so Brotli can squeeze the slow movement.
-/// The first byte is the format; the rest is Brotli-compressed.
+/// The first byte is the format; the rest is Brotli-compressed. Format 2 adds throw origins, the round end reason and
+/// the players' buys; format 1 still decodes, without them.
 /// </summary>
 public static class RoundReplayCodec
 {
-    private const byte FormatVersion = 1;
+    private const byte FormatVersion = 2;
 
     public static byte[] Encode(RoundReplay replay)
     {
@@ -92,6 +93,12 @@ public static class RoundReplayCodec
                 WritePosition(writer, u.Position);
                 writer.Write(u.StartTick);
                 writer.Write(u.EndTick);
+                writer.Write(u.ThrowOrigin is not null);
+                if (u.ThrowOrigin is { } origin)
+                {
+                    WritePosition(writer, origin);
+                    writer.Write(u.ThrowTick ?? u.StartTick);
+                }
             }
 
             writer.Write((short)replay.Bomb.Count);
@@ -105,6 +112,17 @@ public static class RoundReplayCodec
                 writer.Write((byte)(b.Site ?? '\0'));
                 writer.Write(b.HasKit);
             }
+
+            writer.Write((byte)replay.Reason);
+            writer.Write((byte)replay.Economy.Count);
+            foreach (var e in replay.Economy)
+            {
+                writer.Write(e.SteamId);
+                writer.Write((ushort)Math.Clamp(e.EquipmentValue, 0, ushort.MaxValue));
+                writer.Write((ushort)Math.Clamp(e.Money, 0, ushort.MaxValue));
+                writer.Write((byte)Math.Clamp(e.Armor, 0, 255));
+                writer.Write((byte)((e.Helmet ? 1 : 0) | (e.Kit ? 2 : 0)));
+            }
         }
 
         return output.ToArray();
@@ -113,9 +131,10 @@ public static class RoundReplayCodec
     /// <summary>Null for no data or an unknown format, e.g. one written by a newer build.</summary>
     public static RoundReplay? Decode(byte[]? data)
     {
-        if (data is null || data.Length < 2 || data[0] != FormatVersion)
+        if (data is null || data.Length < 2 || data[0] is < 1 or > FormatVersion)
             return null;
 
+        var format = data[0];
         using var brotli = new BrotliStream(new MemoryStream(data, 1, data.Length - 1), CompressionMode.Decompress);
         using var reader = new BinaryReader(brotli);
         var tickRate = reader.ReadInt32();
@@ -188,7 +207,17 @@ public static class RoundReplayCodec
             var kind = (GrenadeKind)reader.ReadByte();
             var thrower = reader.ReadUInt64();
             var position = ReadPosition(reader);
-            utility[i] = new ReplayUtility(kind, thrower == 0 ? null : thrower, position, reader.ReadInt32(), reader.ReadInt32());
+            var start = reader.ReadInt32();
+            var end = reader.ReadInt32();
+            Vector3? origin = null;
+            int? thrownAt = null;
+            if (format >= 2 && reader.ReadBoolean())
+            {
+                origin = ReadPosition(reader);
+                thrownAt = reader.ReadInt32();
+            }
+
+            utility[i] = new ReplayUtility(kind, thrower == 0 ? null : thrower, position, start, end, origin, thrownAt);
         }
 
         var bomb = new ReplayBomb[reader.ReadInt16()];
@@ -204,7 +233,28 @@ public static class RoundReplayCodec
             bomb[i] = new ReplayBomb(tick, action, player == 0 ? null : player, hasPosition ? position : null, site == '\0' ? null : site, kit);
         }
 
-        return new RoundReplay(tickRate, startTick, freezeEndTick, endTick, interval, count, players, kills, utility, bomb);
+        var reason = 0;
+        var economy = Array.Empty<ReplayEconomy>();
+        if (format >= 2)
+        {
+            reason = reader.ReadByte();
+            economy = new ReplayEconomy[reader.ReadByte()];
+            for (var i = 0; i < economy.Length; i++)
+            {
+                var steamId = reader.ReadUInt64();
+                var value = reader.ReadUInt16();
+                var money = reader.ReadUInt16();
+                var armor = reader.ReadByte();
+                var bits = reader.ReadByte();
+                economy[i] = new ReplayEconomy(steamId, value, money, armor, (bits & 1) != 0, (bits & 2) != 0);
+            }
+        }
+
+        return new RoundReplay(tickRate, startTick, freezeEndTick, endTick, interval, count, players, kills, utility, bomb)
+        {
+            Reason = reason,
+            Economy = economy,
+        };
     }
 
     private static short Whole(float value) => (short)Math.Clamp(MathF.Round(value), short.MinValue, short.MaxValue);

@@ -91,6 +91,7 @@
     <ShellContent Route="compare" Title="Compare" ContentTemplate="{DataTemplate pages:ComparePage}" />
     <ShellContent Route="spray" Title="Spray" ContentTemplate="{DataTemplate pages:SprayPage}" />
     <ShellContent Route="offangles" Title="Off angles" ContentTemplate="{DataTemplate pages:OffAnglesPage}" />
+    <ShellContent Route="strategies" Title="Strategies" ContentTemplate="{DataTemplate pages:StrategiesPage}" />
     <ShellContent Route="import" Title="Import" ContentTemplate="{DataTemplate pages:ImportPage}" />
     <ShellContent Route="player" Title="Player" ContentTemplate="{DataTemplate pages:PlayerPage}" />
 

@@ -8,6 +8,10 @@ namespace Gloria.Services;
 /// <item>GLORIA_CAPTURE saves a PNG of that screen after it has rendered; GLORIA_CAPTURE_SHELL=1 includes the sidebar.
 /// Desktop screenshot tools see WinUI content as black, so this is how to check the UI from a script.</item>
 /// <item>GLORIA_CAPTURE_SCROLL scrolls the page down by that many pixels before the capture, to check what is below the fold.</item>
+/// <item>GLORIA_STRATEGY_AT moves the Strategies page's plan to that many seconds before the capture;
+/// GLORIA_STRATEGY_HEAT=ours shows where the winning rounds had their players, =theirs where the other side was, =off none.
+/// GLORIA_STRATEGY_PATHS=1 shows the other side's typical paths.
+/// GLORIA_STRATEGY_PICK=n selects the n-th strategy (from 1) and GLORIA_STRATEGY_NAME gives it that nickname.</item>
 /// <item>GLORIA_RECORD records the scene named by GLORIA_RECORD_SCENE (replay, overview or compare) as frames into that
 /// folder, then quits; see <see cref="DevRecorder"/>.</item>
 /// <item>GLORIA_THROW throws an exception with that message on the UI thread, as a failing page query would.</item>
@@ -72,6 +76,25 @@ public static class DevHooks
 		}
 
 		await Task.Delay(4000);
+		if (shell.CurrentPage?.BindingContext is ViewModels.StrategiesViewModel strategies)
+		{
+			if (int.TryParse(Environment.GetEnvironmentVariable("GLORIA_STRATEGY_PICK"), out var pick) && pick >= 1 && pick <= strategies.Strategies.Count)
+				strategies.Strategies[pick - 1].Select.Execute(null);
+			if (Environment.GetEnvironmentVariable("GLORIA_STRATEGY_NAME") is { Length: > 0 } nickname)
+			{
+				strategies.NicknameDraft = nickname;
+				strategies.SaveNameCommand.Execute(null);
+			}
+
+			if (Environment.GetEnvironmentVariable("GLORIA_STRATEGY_HEAT") is { Length: > 0 } heat)
+				strategies.SetHeat(heat switch { "theirs" => ViewModels.HeatMode.Theirs, "off" => ViewModels.HeatMode.Off, _ => ViewModels.HeatMode.Ours });
+			if (Environment.GetEnvironmentVariable("GLORIA_STRATEGY_PATHS") is { Length: > 0 })
+				strategies.ToggleResponseCommand.Execute(null);
+			if (double.TryParse(Environment.GetEnvironmentVariable("GLORIA_STRATEGY_AT"), System.Globalization.CultureInfo.InvariantCulture, out var at))
+				strategies.Position = at;
+			await Task.Delay(500);
+		}
+
 		if (int.TryParse(Environment.GetEnvironmentVariable("GLORIA_CAPTURE_SCROLL"), out var scroll)
 			&& shell.CurrentPage is ContentPage { Content: ScrollView scrollView })
 		{

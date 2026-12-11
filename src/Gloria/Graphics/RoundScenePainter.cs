@@ -200,7 +200,10 @@ public static class RoundScenePainter
 		{
 			var age = (float)((tick - u.StartTick) / rate);
 			if (age < 0)
+			{
+				DrawFlight(canvas, replay, u, tick, frame);
 				continue;
+			}
 
 			var at = frame.ToScreen(u.Position.X, u.Position.Y);
 			var level = frame.LevelAlpha(u.Position.Z);
@@ -260,6 +263,35 @@ public static class RoundScenePainter
 					break;
 			}
 		}
+	}
+
+	/// <summary>
+	/// A grenade on its way: a faint dashed line from where it was thrown to where it goes off, with a dot moving along
+	/// it. Only replays with throws (version 2 and later) have them.
+	/// </summary>
+	private static void DrawFlight(ICanvas canvas, RoundReplay replay, ReplayUtility u, double tick, MapFrame frame)
+	{
+		if (u.ThrowOrigin is not { } origin || u.ThrowTick is not { } thrown || tick < thrown || u.StartTick <= thrown)
+			return;
+
+		var from = frame.ToScreen(origin.X, origin.Y);
+		var to = frame.ToScreen(u.Position.X, u.Position.Y);
+		var level = frame.LevelAlpha(u.Position.Z);
+		var color = u.Kind switch
+		{
+			GrenadeKind.Smoke => SmokeColor,
+			GrenadeKind.Fire or GrenadeKind.HE => FireColor,
+			GrenadeKind.Flash => Colors.White,
+			_ => TeamColor(u.Thrower is { } by ? PlayerOf(replay, by)?.Team ?? Team.None : Team.None),
+		};
+		canvas.StrokeColor = color.WithAlpha(0.45f * level);
+		canvas.StrokeSize = 1.25f;
+		canvas.StrokeDashPattern = [4, 4];
+		canvas.DrawLine(from, to);
+		canvas.StrokeDashPattern = null;
+		var t = (float)((tick - thrown) / (u.StartTick - thrown));
+		canvas.FillColor = color.WithAlpha(0.9f * level);
+		canvas.FillCircle(new PointF(from.X + (to.X - from.X) * t, from.Y + (to.Y - from.Y) * t), 3f);
 	}
 
 	private static void DrawBomb(ICanvas canvas, RoundReplay replay, double tick, MapFrame frame)

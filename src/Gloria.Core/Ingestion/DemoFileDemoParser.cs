@@ -16,7 +16,8 @@ public sealed class DemoFileDemoParser : IDemoParser
     // 7: fire events carry the shooter's consecutive-shot counter, for sprays.
     // 8: a round the demo ends in the middle of is kept, without a winner.
     // Grenade and bomb events and the HasBomb flag were added later without a bump: they only feed the round replay,
-    // which has its own version (RoundReplay.Version), so the trainer's cached features stay valid.
+    // which has its own version (RoundReplay.Version), so the trainer's cached features stay valid. So were grenade
+    // throws, the freeze-end economy and the round end reason on RoundInfo, for the round replay and Strategies.
     public int Version => 9;
 
     public async Task<ParsedDemo> ParseAsync(Stream demo, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
@@ -70,7 +71,7 @@ public sealed class DemoFileDemoParser : IDemoParser
         parser.Source1GameEvents.RoundEnd += e =>
         {
             events.Add(new RoundEndEvent(Tick(), (Team)e.Winner, e.Reason));
-            rounds.End(Tick(), (Team)e.Winner);
+            rounds.End(Tick(), (Team)e.Winner, e.Reason);
         };
         parser.Source1GameEvents.WeaponFire += e =>
         {
@@ -107,6 +108,9 @@ public sealed class DemoFileDemoParser : IDemoParser
         };
 
         WireReplayEvents(parser, events, Tick, SteamIdOf, out var settleDroppedBomb);
+        var economy = new EconomyWindow();
+        parser.Source1GameEvents.RoundFreezeEnd += _ => economy.Open(Tick());
+        parser.Source1GameEvents.RoundEnd += _ => economy.Close(events, Tick());
 
         // Sample after every command; a tick can span several commands, so later ones overwrite the row.
         parser.OnCommandFinishPersistent = () =>
@@ -118,6 +122,8 @@ public sealed class DemoFileDemoParser : IDemoParser
                 return;
             }
 
+            economy.Sample(parser, Tick(), events);
+
             SampleTick(parser, timeline, Tick(), tracked);
         };
 
@@ -128,6 +134,7 @@ public sealed class DemoFileDemoParser : IDemoParser
         }
 
         await reader.ReadAllAsync(cancellationToken);
+        economy.Close(events, parser.CurrentDemoTick.Value);
         rounds.Finish(parser.CurrentDemoTick.Value);
         ResolveShotCounters(events, pendingFires);
 
@@ -291,6 +298,23 @@ public sealed class DemoFileDemoParser : IDemoParser
         g.InfernoExpire += e => Grenade(null, GrenadeKind.Fire, GrenadePhase.End, e.Entityid, e.X, e.Y, e.Z);
         g.InfernoExtinguish += e => Grenade(null, GrenadeKind.Fire, GrenadePhase.End, e.Entityid, e.X, e.Y, e.Z);
 
+        // Throws: the projectile appears where it left the hand, owned by the thrower's pawn.
+        void Thrown(CBaseCSGrenadeProjectile projectile, GrenadeKind kind)
+        {
+            var start = projectile.InitialPosition;
+            var origin = start.X != 0 || start.Y != 0 || start.Z != 0
+                ? At(start.X, start.Y, start.Z)
+                : At(projectile.Origin.X, projectile.Origin.Y, projectile.Origin.Z);
+            events.Add(new GrenadeThrowEvent(tick(), PawnOwner(projectile.Thrower), kind, (int)projectile.EntityIndex.Value, origin));
+        }
+
+        // EntityEvents and its members are structs: subscribe through the parser, never through a copy.
+        parser.EntityEvents.CSmokeGrenadeProjectile.Create += p => Thrown(p, GrenadeKind.Smoke);
+        parser.EntityEvents.CFlashbangProjectile.Create += p => Thrown(p, GrenadeKind.Flash);
+        parser.EntityEvents.CHEGrenadeProjectile.Create += p => Thrown(p, GrenadeKind.HE);
+        parser.EntityEvents.CMolotovProjectile.Create += p => Thrown(p, GrenadeKind.Fire);
+        parser.EntityEvents.CDecoyProjectile.Create += p => Thrown(p, GrenadeKind.Decoy);
+
         char? SiteNear(Vector3? at)
         {
             if (at is not { } p || parser.PlayerResource is not { } resource)
@@ -364,6 +388,80 @@ public sealed class DemoFileDemoParser : IDemoParser
                 events[droppedIndex] = dropped with { Position = At(c4.Origin.X, c4.Origin.Y, c4.Origin.Z) };
             }
         };
+    }
+
+    /// <summary>
+    /// Reads every player's buy over <see cref="Seconds"/> after the freeze time ends, since buying goes on after it: the
+    /// most their equipment was worth, the armor, helmet and kit they had, and the money they kept. Closes early at the
+    /// round end.
+    /// </summary>
+    private sealed class EconomyWindow
+    {
+        public const float Seconds = 10f;
+
+        private readonly Dictionary<ulong, (Team Team, int Value, int Money, int Armor, bool Helmet, bool Kit)> _players = [];
+        private int? _freezeEnd;
+
+        public void Open(int tick)
+        {
+            _players.Clear();
+            _freezeEnd = tick;
+        }
+
+        public void Sample(CsDemoParser parser, int tick, List<DemoEvent> events)
+        {
+            if (_freezeEnd is not { } start)
+            {
+                return;
+            }
+
+            if (tick > start + Seconds * CsDemoParser.TickRate)
+            {
+                Close(events, tick);
+                return;
+            }
+
+            foreach (var controller in parser.PlayersIncludingDisconnected)
+            {
+                if (controller.SteamID == 0 || controller.PlayerPawn is not { IsActive: true, IsAlive: true } pawn)
+                {
+                    continue;
+                }
+
+                var team = (Team)controller.CSTeamNum;
+                if (team is not (Team.Terrorist or Team.CounterTerrorist))
+                {
+                    continue;
+                }
+
+                var money = controller.InGameMoneyServices?.Account ?? 0;
+                _players.TryGetValue(controller.SteamID, out var seen);
+                _players[controller.SteamID] = (
+                    team,
+                    Math.Max(seen.Value, pawn.CurrentEquipmentValue),
+                    money,
+                    Math.Max(seen.Armor, pawn.ArmorValue),
+                    seen.Helmet || controller.PawnHasHelmet,
+                    seen.Kit || controller.PawnHasDefuser);
+            }
+        }
+
+        /// <param name="tick">Now: events stay in tick order.</param>
+        public void Close(List<DemoEvent> events, int tick)
+        {
+            if (_freezeEnd is null)
+            {
+                return;
+            }
+
+            foreach (var (steamId, p) in _players.OrderBy(p => p.Key))
+            {
+                events.Add(new PlayerEconomyEvent(tick, steamId, p.Team, p.Value, p.Money, p.Armor, p.Helmet, p.Kit));
+            }
+
+            _players.Clear();
+            _freezeEnd = null;
+        }
     }
 
     /// <summary>

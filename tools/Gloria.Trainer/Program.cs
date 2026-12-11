@@ -30,6 +30,10 @@ if (options is null)
                     recording (JSON) from that round's freeze end: tactic <demo> <round> [t|ct] [seconds]
                     [--out file]. Given a recording first, scores a round against it:
                     tactic <recording.json> <demo> <round>
+          winprob   Strategies page (docs/strategies.md): import every demo under --demos (subfolders too)
+                    into artifacts/training/strategies.db, score the win-probability model leaving one
+                    demo out, train it into artifacts/training/winprob/ and write winprob.md with each
+                    map's strategies
 
         Options:
           --demos <dir>         Demo folder (default: _demos)
@@ -39,6 +43,7 @@ if (options is null)
           --player <id|name>    reference: the player's SteamID64, or a name they played under
           --name <name>         reference: the name shown in the app (default: their latest name)
           --description <text>  reference: a line about who they are (default: the demos' maps)
+          --db <file>           winprob: read this database instead of importing (e.g. the app's gloria.db)
         """);
     return 1;
 }
@@ -69,6 +74,9 @@ try
                 break;
             case "console":
                 await ConsoleCommand.RunAsync(options.ConsoleCommands ?? []);
+                break;
+            case "winprob":
+                await WinProbCommand.RunAsync(options);
                 break;
             case "tactic":
                 await TacticCommand.RunAsync(options.ConsoleCommands ?? []);

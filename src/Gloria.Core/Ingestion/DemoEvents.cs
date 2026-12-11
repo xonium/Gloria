@@ -69,6 +69,35 @@ public sealed record GrenadeEvent(
     int EntityId,
     System.Numerics.Vector3 Position) : DemoEvent(Tick);
 
+/// <summary>
+/// A grenade left a player's hand: its projectile entity appeared. Molotovs and incendiaries are <see cref="GrenadeKind.Fire"/>.
+/// </summary>
+/// <param name="EntityId">The projectile's entity. Smokes, flashes, HEs and decoys go off under the same entity; a fire
+/// burns under a new one.</param>
+/// <param name="Origin">Where the projectile started, about at the thrower's hand.</param>
+public sealed record GrenadeThrowEvent(
+    int Tick,
+    ulong? ThrowerSteamId,
+    GrenadeKind Kind,
+    int EntityId,
+    System.Numerics.Vector3 Origin) : DemoEvent(Tick);
+
+/// <summary>
+/// What a player had bought, read over the first seconds after the freeze time (buying goes on after it), stamped with
+/// the tick that window closed (or the round ended).
+/// </summary>
+/// <param name="EquipmentValue">The most the player's equipment was worth in that window, in dollars.</param>
+/// <param name="Money">Money left at the end of the window.</param>
+public sealed record PlayerEconomyEvent(
+    int Tick,
+    ulong SteamId,
+    Team Team,
+    int EquipmentValue,
+    int Money,
+    int Armor,
+    bool Helmet,
+    bool Kit) : DemoEvent(Tick);
+
 public enum BombAction : byte
 {
     BeginPlant,
