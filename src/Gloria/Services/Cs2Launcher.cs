@@ -15,10 +15,22 @@ public sealed record ClipRequest(string DemoFile, int StartTick, int EndTick, in
 {
 	/// <summary>What is on screen besides the game; chosen in the clip options before recording.</summary>
 	public ClipLook Look { get; init; } = ClipLook.Minimal;
+
+	/// <summary>The clip's length in seconds of the demo.</summary>
+	public double Seconds => (EndTick - StartTick) / (double)Math.Max(TickRate, 1);
 }
 
 /// <summary>What a recording did, for the status line, and the clip it saved.</summary>
 public sealed record ClipResult(string Status, string? File);
+
+/// <summary>A take of a reel that was left out, by its place in the order given, and why.</summary>
+public sealed record ReelSkip(int Index, string Reason);
+
+/// <summary>What recording a reel did, for the status line, the movie it saved and the takes it left out.</summary>
+public sealed record ReelResult(string Status, string? File, IReadOnlyList<ReelSkip> Skipped);
+
+/// <summary>How far a reel has come: what it is doing, 0 to 1 of the whole, and the takes done (recorded or skipped).</summary>
+public sealed record ReelProgress(string Status, double Fraction, int Done, int Total);
 
 /// <summary>
 /// Plays a demo in CS2 from a tick, following a player, or sets up a moment of a round on a practice server, through
@@ -272,125 +284,31 @@ public sealed class Cs2Launcher(RecordingTools tools, ILogger<Cs2Launcher> logge
 		var cts = new CancellationTokenSource();
 		Interlocked.Exchange(ref _current, cts)?.Cancel();
 		var ct = cts.Token;
-		VConsoleClient? console = null;
-		string? folder = null;
-		var recording = false;
-		var looked = false;
-		int? xray = null;
-		Task<bool> Ask(string title, string message, string accept) => MainThread.InvokeOnMainThreadAsync(() => confirm(title, message, accept));
+		var session = new RecordingSession();
 		static ClipResult Fail(string status) => new(status, null);
 
 		try
 		{
 			if (!File.Exists(request.DemoFile))
 				return Fail($"The demo file is no longer at {request.DemoFile}.");
-			if (SteamLibraries.Cs2Executable() is not { } cs2Exe)
-				return Fail("CS2 isn't installed in a Steam library.");
-
-			var hlaeRunning = false;
-			if (IsRunning())
-			{
-				console = await ConnectAsync(ct);
-				if (console is null)
-					return Fail("Couldn't reach CS2's console. Is it starting?");
-				var probe = await console.QueryAsync(ClipCommands.ProbeHlae, TimeSpan.FromSeconds(1), ClipCommands.IsHlaeAnswer, ct);
-				hlaeRunning = probe.Any(ClipCommands.IsHlaeAnswer);
-			}
-
-			var (paths, failure) = await tools.EnsureAsync(!hlaeRunning, progress, Ask, ct);
-			if (paths is null)
+			if (await PrepareRecordingAsync(session, progress, Asker(confirm), ct) is { } failure)
 				return Fail(failure);
+			if (!await EnsureDemoAsync(session.Console!, request.DemoFile, progress, ct))
+				return Fail("CS2 didn't start the demo. Check its console for errors.");
 
-			if (console is not null && !hlaeRunning)
-			{
-				if (!await Ask("Restart CS2 to record?",
-					"Recording starts CS2 through HLAE in insecure mode, without VAC, so the CS2 that is running now has to close. Close it?",
-					"Close and record"))
-					return Fail("Left CS2 as it was.");
+			var take = await RecordTakeAsync(session, request, session.NewFolder("clip"), progress, null, ct);
+			if (take.Failure is { } takeFailure)
+				return Fail(takeFailure);
 
-				progress.Report("Closing CS2…");
-				await QuitAsync(console, ct);
-				console = null;
-			}
-
-			if (console is null)
-			{
-				progress.Report("Starting CS2 with HLAE…");
-				if (await StartWithHlaeAsync(paths, cs2Exe, ct) is { } startFailure)
-					return Fail(startFailure);
-
-				console = await ConnectAsync(ct);
-				if (console is null)
-					return Fail("Couldn't reach CS2's console. Is it starting?");
-
-				progress.Report("Waiting for CS2's menu…");
-				if (!await WaitUntilReadyAsync(console, launched: true, ct))
-					return Fail("CS2 didn't reach its menu in time.");
-			}
-
-			// The playback bar stays hidden only in a demo loaded after demo_ui_mode 0.
-			var loaded = DemoWatch.StateOf(await console.QueryAsync("status", ct)) == Cs2State.Demo
-				&& await IsPlayingAsync(console, request.DemoFile, ct)
-				&& await DemoUiModeAsync(console, ct) == 0;
-			if (!loaded)
-			{
-				foreach (var command in ClipCommands.BeforeLoad)
-					await console.SendAsync(command, ct);
-				if (!await LoadDemoAsync(console, request.DemoFile, progress, ct))
-					return Fail("CS2 didn't start the demo. Check its console for errors.");
-			}
-
-			folder = Path.Combine(Path.GetTempPath(), "Gloria", $"clip-{Guid.NewGuid():N}");
-			Directory.CreateDirectory(folder);
-			foreach (var command in ClipCommands.Setup(folder))
-				await console.SendAsync(command, ct);
-
-			// The look chosen for the clip (see ClipCommands.Look); the x-ray setting is the user's, so it goes back.
-			xray = ClipCommands.IntConvar(
-				await console.QueryAsync(ClipCommands.XrayConvar, TimeSpan.FromSeconds(1), l => ClipCommands.IntConvar([l], ClipCommands.XrayConvar) is not null, ct),
-				ClipCommands.XrayConvar);
-			looked = true;
-			foreach (var command in ClipCommands.Look(request.Look, request.PlayerSteamId))
-				await console.SendAsync(command, ct);
-
-			// Wait paused a second ahead, so following the player settles before the first frame (CS2 can ignore
-			// spec_player sent with the jump).
-			progress.Report("Jumping to the moment…");
-			console.Drain();
-			foreach (var command in DemoWatch.Seek(ClipCommands.SetupTick(request.StartTick, request.TickRate)))
-				await console.SendAsync(command, ct);
-			if (await console.WaitForAsync(l => DemoWatch.SkipFinishedTick(l) is not null, SeekTimeout, ct) is null)
-				return Fail("CS2 didn't jump to the moment. Try again.");
-
-			foreach (var command in DemoWatch.Follow(request.PlayerName))
-				await console.SendAsync(command, ct);
-			foreach (var command in ClipCommands.Schedule(request.StartTick, request.EndTick))
-				await console.SendAsync(command, ct);
-
-			var seconds = (request.EndTick - request.StartTick) / (double)Math.Max(request.TickRate, 1);
-			progress.Report($"Recording {seconds:0.#} s in CS2…");
-			console.Drain();
-			recording = true;
-			await console.SendAsync(ClipCommands.Resume, ct);
-			var finished = await console.WaitForAsync(l => ClipCommands.FinishedFrames(l) is not null, TimeSpan.FromSeconds(60 + seconds * 10), ct);
-			if (finished is null)
-				return Fail("CS2 didn't finish the recording in time. Check its console for errors.");
-			recording = false;
-
-			progress.Report("Saving the clip…");
-			if (await FinishedVideoAsync(folder, ct) is not { } video)
-				return Fail("HLAE recorded no video. Check CS2's console for errors.");
-
-			var audio = Path.Combine(Path.GetDirectoryName(video)!, "audio.wav");
-			var output = FreePath(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Gloria"), request.FileName);
-			var (exit, log) = await RecordingTools.RunAsync(paths.Ffmpeg, ClipCommands.MuxArguments(video, File.Exists(audio) ? audio : null, output), ct);
+			var output = FreePath(ClipFolder, request.FileName);
+			var (exit, log) = await RecordingTools.RunAsync(session.Paths!.Ffmpeg, ClipCommands.MuxArguments(take.Video!, take.Audio, output), ct);
 			if (exit != 0 || !File.Exists(output))
 			{
 				logger.LogWarning("FFmpeg exited with {Exit} saving {Output}: {Log}", exit, output, log);
-				return Fail($"FFmpeg couldn't save the clip: {log.Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim()}");
+				return Fail($"FFmpeg couldn't save the clip: {FirstLine(log)}");
 			}
 
-			return new ClipResult($"Saved {Path.GetFileName(output)} in Videos\\Gloria. CS2 stays in insecure mode until you restart it from Steam.", output);
+			return new ClipResult($"Saved {Path.GetFileName(output)} in Videos\\Gloria. {InsecureNote}", output);
 		}
 		catch (OperationCanceledException) when (ct.IsCancellationRequested)
 		{
@@ -403,34 +321,337 @@ public sealed class Cs2Launcher(RecordingTools tools, ILogger<Cs2Launcher> logge
 		}
 		finally
 		{
-			if (console is not null)
+			await session.DisposeAsync();
+			Interlocked.CompareExchange(ref _current, null, cts);
+			cts.Dispose();
+		}
+	}
+
+	/// <summary>
+	/// Records every take, as <see cref="RecordClipAsync"/> records one, and joins them into one movie in
+	/// <c>Videos\Gloria</c> in the order given. The takes are recorded demo by demo, so each demo loads once. A take
+	/// that can't be recorded is left out and reported; the movie is made from the rest. Nothing is saved when
+	/// <paramref name="cancel"/> fires.
+	/// </summary>
+	public async Task<ReelResult> RecordReelAsync(
+		IReadOnlyList<ClipRequest> takes,
+		string fileName,
+		IProgress<ReelProgress> progress,
+		Func<string, string, string, Task<bool>> confirm,
+		CancellationToken cancel)
+	{
+		var cts = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+		Interlocked.Exchange(ref _current, cts)?.Cancel();
+		var ct = cts.Token;
+		var session = new RecordingSession();
+		var skipped = new List<ReelSkip>();
+		var meter = new ReelMeter(takes, progress);
+		string? output = null;
+		var saved = false;
+		ReelResult Fail(string status) => new(status, null, skipped);
+
+		try
+		{
+			if (takes.Count == 0)
+				return Fail("Nothing to record.");
+			if (await PrepareRecordingAsync(session, meter.Text, Asker(confirm), ct) is { } failure)
+				return Fail(failure);
+			meter.Prepared();
+
+			// Demo by demo, in the order each first appears; inside a demo, in the order of its ticks.
+			var parts = new string?[takes.Count];
+			var root = session.NewFolder("reel");
+			foreach (var demo in takes.Select((t, i) => (Take: t, Index: i)).GroupBy(t => t.Take.DemoFile, StringComparer.OrdinalIgnoreCase))
+			{
+				if (!File.Exists(demo.Key) || !await EnsureDemoAsync(session.Console!, demo.Key, meter.Text, ct))
+				{
+					var reason = File.Exists(demo.Key) ? "CS2 didn't start the demo" : "the demo file is gone";
+					foreach (var (take, index) in demo)
+					{
+						skipped.Add(new ReelSkip(index, reason));
+						meter.Skipped(take);
+					}
+
+					continue;
+				}
+
+				meter.Loaded();
+				foreach (var (take, index) in demo.OrderBy(t => t.Take.StartTick))
+				{
+					var name = (index + 1).ToString("00", System.Globalization.CultureInfo.InvariantCulture);
+					var folder = Path.Combine(root, name);
+					Directory.CreateDirectory(folder);
+					meter.Taking(index);
+					var recorded = await RecordTakeAsync(session, take, folder, meter.Text, meter.Recording, ct);
+					meter.Recorded(take);
+					if (recorded.Failure is { } takeFailure)
+					{
+						skipped.Add(new ReelSkip(index, takeFailure));
+						continue;
+					}
+
+					var part = Path.Combine(root, name + ".mp4");
+					var (exit, log) = await RecordingTools.RunAsync(session.Paths!.Ffmpeg, ClipCommands.PartArguments(recorded.Video!, recorded.Audio, part), ct);
+					if (exit != 0 || !File.Exists(part))
+					{
+						logger.LogWarning("FFmpeg exited with {Exit} saving part {Part}: {Log}", exit, part, log);
+						skipped.Add(new ReelSkip(index, $"FFmpeg couldn't save it: {FirstLine(log)}"));
+						continue;
+					}
+
+					parts[index] = part;
+
+					// The take's own files aren't needed once its part is saved.
+					await DeleteLaterAsync(folder);
+				}
+			}
+
+			var joined = parts.OfType<string>().ToList();
+			if (joined.Count == 0)
+				return Fail(skipped.Count > 0 ? $"No highlight could be recorded: {skipped[0].Reason}." : "No highlight could be recorded.");
+
+			meter.Stitching();
+			var list = Path.Combine(root, "parts.txt");
+			await File.WriteAllTextAsync(list, ClipCommands.ConcatList(joined), ct);
+			output = FreePath(ClipFolder, fileName);
+			var total = takes.Where((_, i) => parts[i] is not null).Sum(t => t.Seconds);
+			var (stitchExit, stitchLog) = await RecordingTools.RunAsync(session.Paths!.Ffmpeg, ClipCommands.ConcatArguments(list, output),
+				line => { if (ClipCommands.ProgressSeconds(line) is { } s) meter.Stitched(s / Math.Max(total, 1)); }, ct);
+			if (stitchExit != 0 || !File.Exists(output))
+			{
+				logger.LogWarning("FFmpeg exited with {Exit} joining {Output}: {Log}", stitchExit, output, stitchLog);
+				return Fail($"FFmpeg couldn't join the highlights: {FirstLine(stitchLog)}");
+			}
+
+			saved = true;
+			meter.Done();
+			var count = joined.Count == 1 ? "1 highlight" : $"{joined.Count} highlights";
+			return new ReelResult($"Saved {Path.GetFileName(output)} ({count}) in Videos\\Gloria. {InsecureNote}", output, skipped);
+		}
+		catch (OperationCanceledException) when (ct.IsCancellationRequested)
+		{
+			return Fail(cancel.IsCancellationRequested ? "Cancelled; nothing was saved." : "");
+		}
+		catch (Exception ex) when (ex is SocketException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+		{
+			logger.LogWarning(ex, "Recording highlights failed");
+			return Fail($"Couldn't record the highlights: {ex.Message}");
+		}
+		finally
+		{
+			// A movie cut short by a cancel or a failure isn't left behind.
+			if (!saved && output is not null)
+				TryDeleteFile(output);
+			meter.Dispose();
+			await session.DisposeAsync();
+			Interlocked.CompareExchange(ref _current, null, cts);
+			cts.Dispose();
+		}
+	}
+
+	private const string InsecureNote = "CS2 stays in insecure mode until you restart it from Steam.";
+
+	private static string ClipFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Gloria");
+
+	private static string? FirstLine(string log) => log.Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim();
+
+	private static Func<string, string, string, Task<bool>> Asker(Func<string, string, string, Task<bool>> confirm) =>
+		(title, message, accept) => MainThread.InvokeOnMainThreadAsync(() => confirm(title, message, accept));
+
+	/// <summary>
+	/// Makes sure HLAE and FFmpeg are there and CS2 runs under HLAE: starts it, or closes a CS2 running without it
+	/// after asking. Leaves the console in <paramref name="session"/>; null when ready, else why not.
+	/// </summary>
+	private async Task<string?> PrepareRecordingAsync(RecordingSession session, IProgress<string> progress, Func<string, string, string, Task<bool>> ask, CancellationToken ct)
+	{
+		if (SteamLibraries.Cs2Executable() is not { } cs2Exe)
+			return "CS2 isn't installed in a Steam library.";
+
+		var hlaeRunning = false;
+		if (IsRunning())
+		{
+			session.Console = await ConnectAsync(ct);
+			if (session.Console is null)
+				return "Couldn't reach CS2's console. Is it starting?";
+			var probe = await session.Console.QueryAsync(ClipCommands.ProbeHlae, TimeSpan.FromSeconds(1), ClipCommands.IsHlaeAnswer, ct);
+			hlaeRunning = probe.Any(ClipCommands.IsHlaeAnswer);
+		}
+
+		var (paths, failure) = await tools.EnsureAsync(!hlaeRunning, progress, ask, ct);
+		if (paths is null)
+			return failure;
+		session.Paths = paths;
+
+		if (session.Console is not null && !hlaeRunning)
+		{
+			if (!await ask("Restart CS2 to record?",
+				"Recording starts CS2 through HLAE in insecure mode, without VAC, so the CS2 that is running now has to close. Close it?",
+				"Close and record"))
+				return "Left CS2 as it was.";
+
+			progress.Report("Closing CS2…");
+			var running = session.Console;
+			session.Console = null;
+			await QuitAsync(running, ct);
+		}
+
+		if (session.Console is null)
+		{
+			progress.Report("Starting CS2 with HLAE…");
+			if (await StartWithHlaeAsync(paths, cs2Exe, ct) is { } startFailure)
+				return startFailure;
+
+			session.Console = await ConnectAsync(ct);
+			if (session.Console is null)
+				return "Couldn't reach CS2's console. Is it starting?";
+
+			progress.Report("Waiting for CS2's menu…");
+			if (!await WaitUntilReadyAsync(session.Console, launched: true, ct))
+				return "CS2 didn't reach its menu in time.";
+		}
+
+		return null;
+	}
+
+	/// <summary>Loads the demo without the playback bar, unless it already plays that way.</summary>
+	private static async Task<bool> EnsureDemoAsync(VConsoleClient console, string demoFile, IProgress<string> progress, CancellationToken ct)
+	{
+		// The playback bar stays hidden only in a demo loaded after demo_ui_mode 0.
+		var loaded = DemoWatch.StateOf(await console.QueryAsync("status", ct)) == Cs2State.Demo
+			&& await IsPlayingAsync(console, demoFile, ct)
+			&& await DemoUiModeAsync(console, ct) == 0;
+		if (loaded)
+			return true;
+
+		foreach (var command in ClipCommands.BeforeLoad)
+			await console.SendAsync(command, ct);
+		return await LoadDemoAsync(console, demoFile, progress, ct);
+	}
+
+	/// <summary>
+	/// Records one take of the loaded demo into <paramref name="folder"/>: the look, a jump a second ahead, following
+	/// the player, then the frames from the start tick to the end tick. Returns HLAE's video and sound.
+	/// </summary>
+	/// <param name="recording">Called when the demo resumes and the frames start coming.</param>
+	private static async Task<(string? Video, string? Audio, string? Failure)> RecordTakeAsync(
+		RecordingSession session, ClipRequest request, string folder, IProgress<string> progress, Action<double>? recording, CancellationToken ct)
+	{
+		var console = session.Console!;
+		foreach (var command in ClipCommands.Setup(folder))
+			await console.SendAsync(command, ct);
+
+		// The look chosen for the clip (see ClipCommands.Look); the x-ray setting is the user's, so it goes back.
+		if (!session.Looked)
+		{
+			session.Xray = ClipCommands.IntConvar(
+				await console.QueryAsync(ClipCommands.XrayConvar, TimeSpan.FromSeconds(1), l => ClipCommands.IntConvar([l], ClipCommands.XrayConvar) is not null, ct),
+				ClipCommands.XrayConvar);
+			session.Looked = true;
+		}
+
+		foreach (var command in ClipCommands.Look(request.Look, request.PlayerSteamId))
+			await console.SendAsync(command, ct);
+
+		// Wait paused a second ahead, so following the player settles before the first frame (CS2 can ignore
+		// spec_player sent with the jump).
+		progress.Report("Jumping to the moment…");
+		console.Drain();
+		foreach (var command in DemoWatch.Seek(ClipCommands.SetupTick(request.StartTick, request.TickRate)))
+			await console.SendAsync(command, ct);
+		if (await console.WaitForAsync(l => DemoWatch.SkipFinishedTick(l) is not null, SeekTimeout, ct) is null)
+			return (null, null, "CS2 didn't jump to the moment. Try again.");
+
+		foreach (var command in DemoWatch.Follow(request.PlayerName))
+			await console.SendAsync(command, ct);
+		foreach (var command in ClipCommands.Schedule(request.StartTick, request.EndTick))
+			await console.SendAsync(command, ct);
+
+		var seconds = request.Seconds;
+		progress.Report($"Recording {seconds:0.#} s in CS2…");
+		console.Drain();
+		session.Taking = true;
+		await console.SendAsync(ClipCommands.Resume, ct);
+		recording?.Invoke(seconds);
+		var finished = await console.WaitForAsync(l => ClipCommands.FinishedFrames(l) is not null, TimeSpan.FromSeconds(60 + seconds * 10), ct);
+		if (finished is null)
+			return (null, null, "CS2 didn't finish the recording in time. Check its console for errors.");
+		session.Taking = false;
+
+		progress.Report("Saving the clip…");
+		if (await FinishedVideoAsync(folder, ct) is not { } video)
+			return (null, null, "HLAE recorded no video. Check CS2's console for errors.");
+
+		var audio = Path.Combine(Path.GetDirectoryName(video)!, "audio.wav");
+		return (video, File.Exists(audio) ? audio : null, null);
+	}
+
+	private static void TryDeleteFile(string path)
+	{
+		try
+		{
+			File.Delete(path);
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
+		}
+	}
+
+	/// <summary>
+	/// The console of a recording and what it changed, put back when it ends: a take still recording is stopped, the
+	/// look is undone, and the temp folders are deleted.
+	/// </summary>
+	private sealed class RecordingSession : IAsyncDisposable
+	{
+		private readonly List<string> _folders = [];
+
+		public VConsoleClient? Console { get; set; }
+
+		public RecordingToolPaths? Paths { get; set; }
+
+		/// <summary>A take is recording; ending now must stop it, or it goes on recording whatever plays next.</summary>
+		public bool Taking { get; set; }
+
+		public bool Looked { get; set; }
+
+		public int? Xray { get; set; }
+
+		/// <summary>A new folder under <c>%TEMP%\Gloria</c>, deleted when the session ends.</summary>
+		public string NewFolder(string prefix)
+		{
+			var folder = Path.Combine(Path.GetTempPath(), "Gloria", $"{prefix}-{Guid.NewGuid():N}");
+			Directory.CreateDirectory(folder);
+			_folders.Add(folder);
+			return folder;
+		}
+
+		public async ValueTask DisposeAsync()
+		{
+			if (Console is { } console)
 			{
 				try
 				{
-					// A clip that didn't finish mustn't go on recording whatever plays next.
-					if (recording)
+					if (Taking)
 					{
 						foreach (var command in ClipCommands.Abort)
 							await console.SendAsync(command, CancellationToken.None);
 					}
 
-					if (looked)
+					if (Looked)
 					{
-						foreach (var command in ClipCommands.AfterClip(xray))
+						foreach (var command in ClipCommands.AfterClip(Xray))
 							await console.SendAsync(command, CancellationToken.None);
 					}
 				}
 				catch (Exception ex) when (ex is SocketException or IOException or ObjectDisposedException)
 				{
 				}
+
+				await console.DisposeAsync();
+				Console = null;
 			}
 
-			if (console is not null)
-				await console.DisposeAsync();
-			if (folder is not null)
+			foreach (var folder in _folders)
 				await DeleteLaterAsync(folder);
-			Interlocked.CompareExchange(ref _current, null, cts);
-			cts.Dispose();
 		}
 	}
 

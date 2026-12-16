@@ -90,6 +90,7 @@ public static class MauiProgram
 		builder.Services.AddSingleton<ClipOptionsDialog>();
 		builder.Services.AddSingleton<ScenarioOptionsDialog>();
 		builder.Services.AddSingleton<Cs2Launcher>();
+		builder.Services.AddSingleton<HighlightReel>();
 		builder.Services.AddSingleton<ReferencePlayers>();
 		builder.Services.AddSingleton<UpdateService>();
 		builder.Services.AddSingleton<UpdateNotifier>();
@@ -104,6 +105,7 @@ public static class MauiProgram
 		builder.Services.AddSingleton<TrendsViewModel>();
 		builder.Services.AddSingleton<CompareViewModel>();
 		builder.Services.AddSingleton<SprayViewModel>();
+		builder.Services.AddSingleton<HighlightsViewModel>();
 		builder.Services.AddSingleton<OffAnglesViewModel>();
 		builder.Services.AddSingleton<StrategiesViewModel>();
 		builder.Services.AddTransient<MatchViewModel>();
@@ -116,6 +118,7 @@ public static class MauiProgram
 		builder.Services.AddTransient<TrendsPage>();
 		builder.Services.AddTransient<ComparePage>();
 		builder.Services.AddTransient<SprayPage>();
+		builder.Services.AddTransient<HighlightsPage>();
 		builder.Services.AddTransient<OffAnglesPage>();
 		builder.Services.AddTransient<StrategiesPage>();
 		builder.Services.AddTransient<MatchPage>();

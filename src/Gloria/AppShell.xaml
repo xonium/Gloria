@@ -54,6 +54,16 @@
                         <ProgressBar Progress="{Binding ImportProgress}" />
                     </VerticalStackLayout>
                 </Border>
+                <Border IsVisible="{Binding Reel.ShowCard}" BackgroundColor="{StaticResource Panel}" Stroke="{StaticResource Line}" StrokeShape="RoundRectangle 8" Padding="12"
+                        SemanticProperties.Description="Open the highlights">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding OpenHighlightsCommand}" />
+                    </Border.GestureRecognizers>
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="{Binding Reel.CardTitle}" FontSize="13" />
+                        <ProgressBar Progress="{Binding Reel.Fraction}" />
+                    </VerticalStackLayout>
+                </Border>
                 <Border IsVisible="{Binding HasError}" BackgroundColor="{StaticResource Panel}" Stroke="{StaticResource WarnText}" StrokeShape="RoundRectangle 8" Padding="12">
                     <VerticalStackLayout Spacing="6">
                         <Label Text="{Binding ErrorText}" FontSize="13" TextColor="{StaticResource WarnText}" LineBreakMode="WordWrap" />
@@ -92,6 +102,7 @@
     <ShellContent Route="spray" Title="Spray" ContentTemplate="{DataTemplate pages:SprayPage}" />
     <ShellContent Route="offangles" Title="Off angles" ContentTemplate="{DataTemplate pages:OffAnglesPage}" />
     <ShellContent Route="strategies" Title="Strategies" ContentTemplate="{DataTemplate pages:StrategiesPage}" />
+    <ShellContent Route="highlights" Title="Highlights" ContentTemplate="{DataTemplate pages:HighlightsPage}" />
     <ShellContent Route="import" Title="Import" ContentTemplate="{DataTemplate pages:ImportPage}" />
     <ShellContent Route="player" Title="Player" ContentTemplate="{DataTemplate pages:PlayerPage}" />
 

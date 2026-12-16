@@ -265,6 +265,43 @@ public sealed partial class RecordingTools(AppSettings settings, ILogger<Recordi
 		return (process.ExitCode, await stdout + await stderr);
 	}
 
+	/// <summary>
+	/// Runs a tool without a window, handing each line it writes to stdout to <paramref name="onLine"/> as it comes
+	/// (FFmpeg's <c>-progress pipe:1</c>); returns the exit code and what it wrote to stderr.
+	/// </summary>
+	public static async Task<(int Exit, string Output)> RunAsync(string exe, IEnumerable<string> arguments, Action<string> onLine, CancellationToken ct)
+	{
+		var start = new ProcessStartInfo(exe)
+		{
+			UseShellExecute = false,
+			CreateNoWindow = true,
+			RedirectStandardOutput = true,
+			RedirectStandardError = true,
+		};
+		foreach (var argument in arguments)
+			start.ArgumentList.Add(argument);
+
+		using var process = Process.Start(start) ?? throw new IOException($"Couldn't start {exe}.");
+		var stderr = process.StandardError.ReadToEndAsync(ct);
+		var stdout = Task.Run(async () =>
+		{
+			while (await process.StandardOutput.ReadLineAsync(ct) is { } line)
+				onLine(line);
+		}, ct);
+		try
+		{
+			await process.WaitForExitAsync(ct);
+			await stdout;
+		}
+		catch (OperationCanceledException)
+		{
+			TryDelete(() => process.Kill(entireProcessTree: true));
+			throw;
+		}
+
+		return (process.ExitCode, await stderr);
+	}
+
 	private static string FolderName(string text) => new(text.Where(c => char.IsLetterOrDigit(c) || c is '.' or '-' or '_').ToArray());
 
 	private static void TryDelete(Action delete)

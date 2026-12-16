@@ -12,6 +12,7 @@ namespace Gloria.Services;
 /// GLORIA_STRATEGY_HEAT=ours shows where the winning rounds had their players, =theirs where the other side was, =off none.
 /// GLORIA_STRATEGY_PATHS=1 shows the other side's typical paths.
 /// GLORIA_STRATEGY_PICK=n selects the n-th strategy (from 1) and GLORIA_STRATEGY_NAME gives it that nickname.</item>
+/// <item>GLORIA_HIGHLIGHTS_MARK=n marks the first n recordable highlights on the Highlights page before the capture.</item>
 /// <item>GLORIA_RECORD records the scene named by GLORIA_RECORD_SCENE (replay, overview or compare) as frames into that
 /// folder, then quits; see <see cref="DevRecorder"/>.</item>
 /// <item>GLORIA_THROW throws an exception with that message on the UI thread, as a failing page query would.</item>
@@ -92,6 +93,13 @@ public static class DevHooks
 				strategies.ToggleResponseCommand.Execute(null);
 			if (double.TryParse(Environment.GetEnvironmentVariable("GLORIA_STRATEGY_AT"), System.Globalization.CultureInfo.InvariantCulture, out var at))
 				strategies.Position = at;
+			await Task.Delay(500);
+		}
+
+		if (shell.CurrentPage?.BindingContext is ViewModels.HighlightsViewModel highlights
+			&& int.TryParse(Environment.GetEnvironmentVariable("GLORIA_HIGHLIGHTS_MARK"), out var mark))
+		{
+			highlights.MarkFirst(mark);
 			await Task.Delay(500);
 		}
 

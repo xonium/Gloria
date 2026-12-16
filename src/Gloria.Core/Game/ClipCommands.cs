@@ -168,6 +168,32 @@ public static partial class ClipCommands
         ? ["-y", "-v", "error", "-i", video, "-c", "copy", "-movflags", "+faststart", output]
         : ["-y", "-v", "error", "-i", video, "-i", audio, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", output];
 
+    /// <summary>
+    /// FFmpeg arguments for one part of a stitched movie: like <see cref="MuxArguments"/>, but a take without sound
+    /// gets a silent track, so every part has the same streams and the parts join without re-encoding.
+    /// </summary>
+    public static IReadOnlyList<string> PartArguments(string video, string? audio, string output) => audio is null
+        ? ["-y", "-v", "error", "-i", video, "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-shortest", "-movflags", "+faststart", output]
+        : ["-y", "-v", "error", "-i", video, "-i", audio, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-shortest", "-movflags", "+faststart", output];
+
+    /// <summary>The list FFmpeg's concat demuxer reads: one <c>file '…'</c> line per part, quotes escaped.</summary>
+    public static string ConcatList(IEnumerable<string> parts) =>
+        string.Concat(parts.Select(p => $"file '{p.Replace('\\', '/').Replace("'", "'\\''")}'\n"));
+
+    /// <summary>
+    /// FFmpeg arguments that join the parts listed in <paramref name="list"/> into <paramref name="output"/> without
+    /// re-encoding, printing progress (<c>out_time_us=…</c>) on stdout.
+    /// </summary>
+    public static IReadOnlyList<string> ConcatArguments(string list, string output) =>
+        ["-y", "-v", "error", "-nostats", "-progress", "pipe:1", "-f", "concat", "-safe", "0", "-i", list, "-c", "copy", "-movflags", "+faststart", output];
+
+    /// <summary>The seconds written so far, from FFmpeg's <c>-progress</c> line <c>out_time_us=1234567</c>.</summary>
+    public static double? ProgressSeconds(string line) =>
+        line.StartsWith("out_time_us=", StringComparison.Ordinal)
+        && long.TryParse(line.AsSpan(12), NumberStyles.Integer, CultureInfo.InvariantCulture, out var us)
+            ? us / 1_000_000.0
+            : null;
+
     /// <summary>A file name without characters Windows refuses, single-spaced, and not too long.</summary>
     public static string FileName(string text)
     {

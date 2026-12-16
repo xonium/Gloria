@@ -60,9 +60,11 @@ public sealed class ShellViewModel : ObservableObject
 		DemoImporter importer,
 		UserModelTraining training,
 		UpdateNotifier updates,
-		DemoFolderWatcher watcher)
+		DemoFolderWatcher watcher,
+		HighlightReel reel)
 	{
 		_watcher = watcher;
+		Reel = reel;
 		Updates = updates;
 		CheckUpdatesCommand = new Command(async () => await Updates.CheckAsync());
 		RestartToUpdateCommand = new Command(async () => await RestartToUpdateAsync());
@@ -86,11 +88,13 @@ public sealed class ShellViewModel : ObservableObject
 			new NavItem("Spray", "spray", Go("//spray")),
 			new NavItem("Off angles", "offangles", Go("//offangles")),
 			new NavItem("Strategies", "strategies", Go("//strategies")),
+			new NavItem("Highlights", "highlights", Go("//highlights")),
 			new NavItem("Import", "import", Go("//import")),
 			new NavItem("Player", "player", Go("//player")),
 		];
 		TrackAnotherCommand = Go("//player");
 		OpenQueueCommand = Go("//import");
+		OpenHighlightsCommand = Go("//highlights");
 
 		_profiles.Profiles.CollectionChanged += (_, _) => RefreshProfiles();
 		_profiles.CurrentChanged += (_, _) => SyncSelection();
@@ -106,6 +110,11 @@ public sealed class ShellViewModel : ObservableObject
 	public ICommand TrackAnotherCommand { get; }
 
 	public ICommand OpenQueueCommand { get; }
+
+	/// <summary>The highlights being recorded, for the sidebar's card.</summary>
+	public HighlightReel Reel { get; }
+
+	public ICommand OpenHighlightsCommand { get; }
 
 	/// <summary>Update state for the sidebar footer.</summary>
 	public UpdateNotifier Updates { get; }

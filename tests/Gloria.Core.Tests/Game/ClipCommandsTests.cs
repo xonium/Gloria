@@ -126,6 +126,39 @@ public class ClipCommandsTests
     }
 
     [Fact]
+    public void PartArguments_GiveASilentTakeASilentTrack()
+    {
+        var silent = ClipCommands.PartArguments("v.mp4", null, "01.mp4");
+        Assert.Contains("anullsrc=r=48000:cl=stereo", silent);
+        Assert.Equal(["-map", "0:v", "-map", "1:a"], silent.SkipWhile(a => a != "-map").Take(4));
+        var sound = ClipCommands.PartArguments("v.mp4", "a.wav", "01.mp4");
+        Assert.DoesNotContain("lavfi", sound);
+        Assert.Equal(["-i", "v.mp4", "-i", "a.wav"], sound.Skip(3).Take(4));
+        // Same streams either way, so the parts join without re-encoding.
+        Assert.Equal(silent.SkipWhile(a => a != "-map"), sound.SkipWhile(a => a != "-map"));
+    }
+
+    [Fact]
+    public void ConcatList_QuotesEveryPart()
+    {
+        Assert.Equal(
+            "file 'C:/Temp/01.mp4'\nfile 'C:/Temp/it'\\''s/02.mp4'\n",
+            ClipCommands.ConcatList([@"C:\Temp\01.mp4", @"C:\Temp\it's\02.mp4"]));
+    }
+
+    [Fact]
+    public void ConcatArguments_CopyAndReportProgress()
+    {
+        var args = ClipCommands.ConcatArguments("list.txt", "out.mp4");
+        Assert.Equal(["-f", "concat", "-safe", "0", "-i", "list.txt", "-c", "copy"], args.SkipWhile(a => a != "-f").Take(8));
+        Assert.Contains("pipe:1", args);
+        Assert.Equal("out.mp4", args[^1]);
+        Assert.Equal(1.5, ClipCommands.ProgressSeconds("out_time_us=1500000"));
+        Assert.Null(ClipCommands.ProgressSeconds("out_time=00:00:01.5"));
+        Assert.Null(ClipCommands.ProgressSeconds("out_time_us=N/A"));
+    }
+
+    [Fact]
     public void FileName_IsSafeForWindows()
     {
         Assert.Equal("de_anubis r2 Xoni vs a b", ClipCommands.FileName("de_anubis r2 Xoni vs a:<b>"));
